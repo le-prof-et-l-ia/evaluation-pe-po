@@ -918,6 +918,9 @@ export default function Home() {
           };
         });
       });
+      // Sans batchResults, l'écran de révision ne s'affiche pas : c'est le cas
+      // d'un import lancé depuis l'écran de départ du lot.
+      setBatchResults((prev: any) => prev || { success: true, processed: importedResults.length, details: importedResults });
 
       showToast(`${data.totalFound}/${data.totalExpected} livrables importés avec succès !`, "Import Externe");
     } catch (err: any) {
