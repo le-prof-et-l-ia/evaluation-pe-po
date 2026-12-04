@@ -747,7 +747,7 @@ export default function EvaluationResultView({
   const handleDownloadPdf = async () => {
     try {
       setIsGeneratingPdf(true);
-      const res = await fetch("/api/pdf", {
+      const res = await fetch("/api/po/pdf", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...editableData, level, outputFolder }),
