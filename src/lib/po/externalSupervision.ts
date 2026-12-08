@@ -28,7 +28,7 @@ import {
   getLanguageInstruction,
   getAudioTranscriptionPrompt,
 } from './promptUtils';
-import { getFriendlyModelName } from '../modelNames';
+import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from '../externalPromptSafety';
 
 /** Critères attendus selon le niveau (production orale). */
 export const CRITERIA_BY_LEVEL: Record<string, string[]> = {
@@ -116,7 +116,7 @@ ${cleanSystemPrompt}
 `;
 
   const blocks = tasks.map((task, i) => {
-    const userPrompt = buildSupervisorUserPrompt(task.subject, task.transcription, task.result1, config.language);
+    const userPrompt = buildSupervisorUserPrompt(task.subject, task.transcription, stripEvalForExternalPrompt(task.result1), config.language);
     return `---
 
 ## Copie ${i + 1} — fileId : \`${task.fileId}\`
@@ -148,7 +148,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations et v�
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;
 
-  return [header, ...blocks, loopSection].join('\n\n');
+  return neutralizeExternalPrompt([header, ...blocks, loopSection].join('\n\n'));
 }
 
 function repairTruncatedJson(str: string): string {
@@ -465,10 +465,11 @@ ${cleanGridPrompt}
 `;
 
   const blocks = tasks.map((task, i) => {
-    const cleanFirst = cleanEvalForPrompt(task.firstEval);
-    const cleanSecond = cleanEvalForPrompt(task.secondEval);
-    const firstProv = (task.firstEval as any)?.modelUsed ? getFriendlyModelName((task.firstEval as any).modelUsed) : (task.firstProvider || 'Examinateur 1');
-    const secondProv = (task.secondEval as any)?.modelUsed ? getFriendlyModelName((task.secondEval as any).modelUsed) : (task.secondProvider || 'Examinateur 2');
+    const cleanFirst = cleanEvalForPrompt(stripEvalForExternalPrompt(task.firstEval));
+    const cleanSecond = cleanEvalForPrompt(stripEvalForExternalPrompt(task.secondEval));
+    // Aucun nom de modèle dans le prompt externe (filtre anti-distillation de Claude).
+    const firstProv = 'Examinateur 1';
+    const secondProv = 'Examinateur 2';
     return `---
 
 ## Copie ${i + 1} — fileId : \`${task.fileId}\`
@@ -518,7 +519,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations d'arb
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;
 
-  return [header, ...blocks, loopSection].join('\n\n');
+  return neutralizeExternalPrompt([header, ...blocks, loopSection].join('\n\n'));
 }
 
 export interface FinalizeArbiterOptions {

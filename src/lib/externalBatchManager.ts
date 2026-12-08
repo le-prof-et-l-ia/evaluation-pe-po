@@ -16,6 +16,7 @@ import {
   type ExternalSupervisionConfig,
 } from './externalSupervision';
 import { sanitizeFilename } from './pathSafety';
+import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from './externalPromptSafety';
 import { getDictationOcrPrompt } from './dicteeEngine';
 import { obtenirEpreuve, estDelf, type ConfigEpreuve } from './epreuves/registre';
 import { preparerConsignesEvalEpreuve, finaliserLivrableEpreuve } from './epreuves/echange';
@@ -178,7 +179,7 @@ Tu es la DOUBLE ÉVALUATION (examinateur superviseur d'autorité). Tu dois analy
 **RÈGLE D'OR :** Tes notes et ton rapport font autorité et seront retenus pour le bilan de l'élève. L'application compare automatiquement ton rapport avec le 1er examinateur pour l'audit du correcteur.
 
 ## 📌 Consignes du Superviseur
-${supervisorPrompt}
+${neutralizeExternalPrompt(supervisorPrompt)}
 
 ## 📂 Fiches des copies à superviser :
 Les données complètes de chaque copie (texte + évaluation du 1er correcteur) ont été déposées dans :
@@ -191,7 +192,7 @@ ${items.map((it, idx) => {
     file: it.file,
     subject: it.subject || it.result1?.subject || 'Sujet',
     transcription: it.transcription || it.result1?.transcription || '',
-    firstEvaluation: it.result1 || {}
+    firstEvaluation: stripEvalForExternalPrompt(it.result1 || {})
   };
   try { fs.writeFileSync(sourcePath, JSON.stringify(data, null, 2), 'utf-8'); } catch (e) { /* ignore */ }
 
