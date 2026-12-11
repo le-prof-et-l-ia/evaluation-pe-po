@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { GitCompare, FileText, Zap } from "lucide-react";
 import { formatScore } from "@/lib/scoreUtils";
 import { getFriendlyModelName } from "@/lib/modelNames";
-import { getCriteriaConfig } from "@/lib/promptUtils";
+import { getCriteriaConfig, getExamDisplayName, isDalfC1Level } from "@/lib/promptUtils";
 import Aide from "@/components/Aide";
 
 interface ComparisonModalProps {
@@ -74,7 +74,7 @@ export default function ComparisonModal({
             
             <div className="overflow-y-auto pr-2 custom-scrollbar flex-1 space-y-6">
               <p className="text-xs text-slate-500">
-                Barème appliqué : {gradingMode === "delf" ? "DELF officiel (notes 0, 1, 3 ou 5 par critère)" : "détaillé (au demi-point)"}, total sur {maxGlobal} points.
+                Barème appliqué ({getExamDisplayName(level)}) : {gradingMode === "delf" ? (isDalfC1Level(level) ? "DALF C1 officiel" : "DELF officiel (notes 0, 1, 3 ou 5 par critère)") : "détaillé (au demi-point)"}, total sur {formatScore(maxGlobal)} points.
               </p>
               {/* TABLEAU DES NOTES */}
               <div className="bg-slate-50 rounded-2xl border border-slate-200 overflow-hidden">

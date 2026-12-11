@@ -3,11 +3,13 @@ import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import fs from 'fs';
 import path from 'path';
+import { getExamDisplayName } from '@/lib/promptUtils';
 
 export async function POST(req: Request) {
   try {
     const { to, subject, body, attachmentName, attachmentPath, level, emailConfig } = await req.json();
-    const delfLevel = level || 'B2';
+    const examLabel = getExamDisplayName(level || 'B2');
+    const examSlug = examLabel.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
 
     if (!to || !attachmentPath) {
       return NextResponse.json({ error: 'Email destinataire et chemin du PDF requis.' }, { status: 400 });
@@ -36,11 +38,11 @@ export async function POST(req: Request) {
     const mailOptions = {
       from: `"Le Prof et l'IA" <${emailUser}>`,
       to: to,
-      subject: subject || `Votre bilan de production écrite DELF ${delfLevel}`,
+      subject: subject || `Votre bilan de production écrite ${examLabel}`,
       text: body || "Bonjour,\n\nVoici la correction de votre production.\n\nBien cordialement,\n\nL'équipe pédagogique",
       attachments: [
         {
-          filename: attachmentName || `Bilan_DELF_${delfLevel}.pdf`,
+          filename: attachmentName || `Bilan_${examSlug}.pdf`,
           path: attachmentPath,
         },
       ],

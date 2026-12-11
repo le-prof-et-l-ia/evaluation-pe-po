@@ -15,8 +15,9 @@ export async function POST(req: Request) {
     const { file, folderPath, subject, level, language, evalModel, text, apiKeys,
       ocrOnly, useDoubleEval, supervisionProvider, supervisionModel,
       gradingMode = 'delf', nativeLanguage,
-      primaryResult, examType, customConfig
+      primaryResult, examType, customConfig, corpusText
     } = await req.json();
+    const effectiveCorpusText = corpusText || customConfig?.corpusText;
     
     
     const inputDir = folderPath && folderPath.trim() !== '' 
@@ -134,17 +135,18 @@ export async function POST(req: Request) {
           undefined, 
           false, 
           gradingMode, 
-          nativeLanguage
+          nativeLanguage,
+          effectiveCorpusText
         );
       }
     }
 
-    // Double evaluation (jury) if requested : réservée au DELF (la supervision suit la grille DELF,
-    // elle remplacerait le résultat d'une dictée, traduction, grammaire ou composition par un rapport DELF).
+    // Double evaluation (jury) if requested : réservée au DELF et au DALF (la supervision suit la grille officielle,
+    // elle remplacerait le résultat d'une dictée, traduction, grammaire ou composition par un rapport DELF/DALF).
     const supervisionAllowed = !(isDictee || isTrad || isGramm || isComposition);
     if (useDoubleEval && supervisionModel && supervisionAllowed) {
       try {
-        const supervised = await superviseEvaluation(evaluationResult, studentText, subjectStr, language || 'VN', 0.3, supervisionModel, level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage);
+        const supervised = await superviseEvaluation(evaluationResult, studentText, subjectStr, language || 'VN', 0.3, supervisionModel, level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage, effectiveCorpusText);
         if (supervised._comparison) supervised._comparison.firstProvider = evalModel || 'inconnu';
         evaluationResult = supervised;
       } catch (supervisionErr: any) {

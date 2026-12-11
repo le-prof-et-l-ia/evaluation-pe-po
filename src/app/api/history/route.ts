@@ -16,6 +16,8 @@ export interface EvaluationRecord {
   date: string;
   level: string;
   type?: 'pe' | 'po';
+  examType?: string;
+  maxScore?: number;
   globalScore: number;
   criteriaScores: Record<string, number | undefined>;
 }
@@ -122,6 +124,8 @@ function processRecord(body: any, existingHistory: EvaluationRecord[]): { record
     date: body.date || existing?.date || new Date().toISOString(),
     level: body.level || existing?.level || "",
     type,
+    ...(body.examType || existing?.examType ? { examType: body.examType || existing?.examType } : {}),
+    ...(typeof body.maxScore === 'number' ? { maxScore: body.maxScore } : (typeof existing?.maxScore === 'number' ? { maxScore: existing.maxScore } : {})),
     globalScore,
     criteriaScores: body.criteriaScores || existing?.criteriaScores || {}
   };

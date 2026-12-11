@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { getFriendlyModelName } from "@/lib/modelNames";
 import { formatScore } from "@/lib/scoreUtils";
 import { DEFAULT_INTERPRETATION_CRITERIA } from "@/lib/po/interpretationEngine";
+import { getPoExamDisplayName } from "@/lib/po/promptUtils";
 import { jsonHistorique } from "@/lib/historique";
 
 export interface EvaluationData {
@@ -45,7 +46,7 @@ export interface EvaluationData {
   };
   fallbackNotice?: string;
   modelUsed?: string;
-  examType?: 'delf' | 'interpretation';
+  examType?: 'delf' | 'dalf_c1' | 'interpretation';
   maxScore?: number;
   sourceSpeech?: string;
   mode?: 'consecutive' | 'simultaneous';
@@ -188,6 +189,12 @@ const getScoreStyle = (score: number, maxScore: number = 5) => {
 };
 
 const getScoreLabel = (note: number, level: string = 'B2', maxScore: number = 5) => {
+  if (level === 'C1') {
+    if (note >= 4.5) return "C1+ (Maîtrise / Excellence)";
+    if (note >= 2.5 && note < 4.5) return "C1 (Acquis / Au niveau)";
+    if (note >= 0.5 && note < 2.5) return "En dessous du niveau ciblé (C1)";
+    return "Non répondu ou production insuffisante";
+  }
   const isB2 = level === 'B2';
   if (isB2) {
     if (note >= 4.5) return "B2+ (Maîtrise complète)";
@@ -218,8 +225,16 @@ const b2CriteriaLabels: Record<string, string> = {
   phonologie: "Maîtrise du système phonologique",
 };
 
+const c1CriteriaLabels: Record<string, string> = {
+  monologue: "Réalisation de la tâche 1 : exposé",
+  interaction: "Réalisation de la tâche 2 : entretien / débat",
+  lexique: "Lexique",
+  morphosyntaxe: "Morphosyntaxe",
+  phonologie: "Maîtrise du système phonologique",
+};
+
 const getCriterionLabel = (key: string, level: string) => {
-  const labels = level === 'B1' ? b1CriteriaLabels : b2CriteriaLabels;
+  const labels = level === 'B1' ? b1CriteriaLabels : level === 'C1' ? c1CriteriaLabels : b2CriteriaLabels;
   return labels[key] || key;
 };
 
@@ -326,7 +341,7 @@ const CriterionCard = ({
           <div className={"bg-blue-50/50 p-6 rounded-2xl flex-1 border border-blue-50 print:p-0 print:bg-transparent print:border-none print:mb-2"}>
               <h5 className={"font-black text-xs uppercase tracking-widest text-blue-600 mb-3 flex items-center print:hidden"}>
                   <svg className={"w-4 h-4 mr-2"} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg>
-                  Descripteurs de performance DELF PO
+                  Descripteurs de performance {level === 'C1' ? 'DALF PO' : 'DELF PO'}
                   {afficherAide && <Aide cle="c_descripteurs" taille={14} className="ml-1.5" />}
               </h5>
               {isEditing ? (
@@ -614,6 +629,14 @@ export default function EvaluationResultView({
         { key: "morphosyntaxe", label: "Morphosyntaxe / Grammaire", maxScore: 4 },
         { key: "phonologie", label: "Maîtrise du système phonologique", maxScore: 4 }
       ];
+    } else if (level === 'C1') {
+      return [
+        { key: "monologue", label: "Réalisation de la tâche 1 : exposé", maxScore: 5 },
+        { key: "interaction", label: "Réalisation de la tâche 2 : entretien / débat", maxScore: 5 },
+        { key: "lexique", label: "Lexique", maxScore: 5 },
+        { key: "morphosyntaxe", label: "Morphosyntaxe", maxScore: 5 },
+        { key: "phonologie", label: "Maîtrise du système phonologique", maxScore: 5 }
+      ];
     } else {
       return [
         { key: "monologue", label: "Réalisation : Monologue suivi (Défense de point de vue)", maxScore: 5 },
@@ -772,7 +795,7 @@ export default function EvaluationResultView({
       } else if (editableData.file) {
         baseName = editableData.file.split(".")[0];
       } else {
-        baseName = "Bilan_DELF_" + level;
+        baseName = "Bilan_" + getPoExamDisplayName(level).replace(/\s+/g, "_");
       }
       a.download = baseName + "_" + dateStr + ".pdf";
       document.body.appendChild(a);
@@ -853,7 +876,7 @@ export default function EvaluationResultView({
       } else if (editableData.file) {
         baseName = editableData.file.split(".")[0];
       } else {
-        baseName = "Bilan_DELF_" + level;
+        baseName = "Bilan_" + getPoExamDisplayName(level).replace(/\s+/g, "_");
       }
       a.download = baseName + "_" + dateStr + ".md";
       document.body.appendChild(a);
@@ -920,7 +943,7 @@ export default function EvaluationResultView({
                                 onClick={() => handleNotationTypeChange('delf')}
                                 className={`px-3 py-1 rounded-md font-bold transition-all ${localNotationType === 'delf' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
                               >
-                                DELF
+                                {level === 'C1' ? 'DALF' : 'DELF'}
                               </button>
                             </div>
                           </div>
@@ -1081,7 +1104,7 @@ export default function EvaluationResultView({
                       )}
 
                       <p className={"hidden print:block text-slate-500 font-bold uppercase tracking-widest mt-2 text-xs"}>
-                        {editableData.examType === 'interpretation' ? 'Interprétation Orale' : `Examen DELF ${level}`} — {editableData.studentName || "Anonyme"} {editableData.className ? `(${editableData.className})` : ""} {editableData.subject || subject ? `— Sujet : ${editableData.subject || subject}` : ""}
+                        {editableData.examType === 'interpretation' ? 'Interprétation Orale' : `Examen ${getPoExamDisplayName(level)}`} — {editableData.studentName || "Anonyme"} {editableData.className ? `(${editableData.className})` : ""} {editableData.subject || subject ? `— Sujet : ${editableData.subject || subject}` : ""}
                       </p>
                   </div>
                   <div className="flex flex-col items-center gap-3">

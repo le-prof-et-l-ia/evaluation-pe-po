@@ -158,10 +158,10 @@ export async function POST(req: Request) {
       return NextResponse.json(compRes);
     }
 
-    // ── ÉPREUVES OFFICIELLES DELF B1 / B2 (INCHANGÉES) ───────────────
+    // ── ÉPREUVES OFFICIELLES DELF B1 / B2 & DALF C1 ───────────────────
     const result: any = await evaluateProduction(
       subject, { text: studentTranscription }, language || 'FR', temperature || 0.3,
-      geminiModel, level || 'B2', 'gemini-4-hydrogen', apiKeys?.gemini, undefined, false, gradingMode, nativeLanguage
+      geminiModel, level || 'B2', 'gemini-4-hydrogen', apiKeys?.gemini, undefined, false, gradingMode, nativeLanguage, corpusText
     );
 
     // Double evaluation if requested
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
       try {
         const supervised = await superviseEvaluation(
           result, studentTranscription, subject, language || 'FR', temperature || 0.3,
-          supervisionModel as any, level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage
+          supervisionModel as any, level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage, corpusText
         );
         if (supervised._comparison) {
           supervised._comparison.firstProvider = evalModel || 'inconnu';

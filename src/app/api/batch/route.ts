@@ -2,6 +2,7 @@ import { evaluateProduction, extractText, superviseEvaluation, evaluateDictation
 import { getDictationOcrPrompt } from '@/lib/dicteeEngine';
 import { generatePdfBuffer } from '@/lib/pdfGenerator';
 import { sanitizeFilename, timestampSlug, uniqueFilePath } from '@/lib/pathSafety';
+import { getExamDisplayName } from '@/lib/promptUtils';
 import fs from 'fs';
 import path from 'path';
 // @ts-expect-error NodeMailer lacks full types here without @types/nodemailer
@@ -33,9 +34,11 @@ export async function POST(req: Request) {
       nativeLanguage,
       examType = 'delf_b2',
       customConfig,
+      corpusText,
       emailSubject,
       emailBody,
     } = await req.json();
+    const effectiveCorpusText = corpusText || customConfig?.corpusText;
     
     if (!folderPath) {
       return new Response(JSON.stringify({ error: "Chemin du dossier source requis." }), { status: 400, headers: { 'Content-Type': 'application/json' } });
@@ -194,8 +197,8 @@ export async function POST(req: Request) {
                   customConfig?.disableStandardGrid
                 );
               } else {
-                // Primary evaluation (Gemini standard DELF)
-                evaluationResult = await evaluateProduction(subjectStr, { text: transcription }, language || 'VN', 0.3, evalModel || 'gemini-4-hydrogen', level || 'B2', 'gemini-4-hydrogen', apiKeys?.gemini, onKeySelected, false, gradingMode, nativeLanguage);
+                // Primary evaluation (Gemini standard DELF / DALF)
+                evaluationResult = await evaluateProduction(subjectStr, { text: transcription }, language || 'VN', 0.3, evalModel || 'gemini-4-hydrogen', level || 'B2', 'gemini-4-hydrogen', apiKeys?.gemini, onKeySelected, false, gradingMode, nativeLanguage, effectiveCorpusText);
               }
 
               if (ocrResult.fallbackNotice && !evaluationResult.fallbackNotice) {
@@ -212,7 +215,7 @@ export async function POST(req: Request) {
                 try {
                   const supervised = await superviseEvaluation(
                     evaluationResult, transcription,
-                    subjectStr, language || 'VN', 0.3, supervisionModel as any, level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage
+                    subjectStr, language || 'VN', 0.3, supervisionModel as any, level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage, effectiveCorpusText
                   );
                   if (supervised._comparison) supervised._comparison.firstProvider = evalModel || 'inconnu';
                   evaluationResult = supervised;
@@ -273,7 +276,7 @@ export async function POST(req: Request) {
                     from: `"Le Prof et l'IA" <${emailUser}>`,
                     to: recipient,
                     // Modèle d'e-mail des réglages, comme l'envoi manuel ; texte par défaut s'il est vide.
-                    subject: (typeof emailSubject === 'string' && emailSubject.trim()) ? emailSubject : `Votre bilan de production écrite DELF ${level || 'B2'}`,
+                    subject: (typeof emailSubject === 'string' && emailSubject.trim()) ? emailSubject : `Votre bilan de production écrite ${getExamDisplayName(level || 'B2')}`,
                     text: (typeof emailBody === 'string' && emailBody.trim()) ? emailBody : `Bonjour,\n\nVoici la correction de votre production écrite.\n\nBien cordialement,\n\n${emailSignature}`,
                     attachments: [{ filename: path.basename(pdfPath), content: pdfBuffer }],
                   });

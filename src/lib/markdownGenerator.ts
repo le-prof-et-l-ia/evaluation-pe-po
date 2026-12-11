@@ -1,7 +1,7 @@
 import { formatScore } from '@/lib/scoreUtils';
 import { EvaluationData } from '@/components/EvaluationResultView';
 import { getFriendlyModelName } from '@/lib/modelNames';
-import { getCriteriaConfig } from '@/lib/promptUtils';
+import { getCriteriaConfig, getCriteriaKeys, getExamDisplayName, getMaxGlobalScore, isDalfC1Level } from '@/lib/promptUtils';
 import { DEFAULT_TRANSLATION_CRITERIA } from '@/lib/traductionEngine';
 import { getCompositionCriteria, getCompositionTypeLabel } from '@/lib/compositionEngine';
 
@@ -34,7 +34,7 @@ export function generatePEMarkdown(data: EvaluationData, options: MarkdownExport
   }
 
   const getScoreLabel = (score: number, lvl: string, maxScore: number = 5) => {
-    const displayLvl = lvl;
+    const displayLvl = isDalfC1Level(lvl) ? 'C1' : lvl;
     const ratio = maxScore > 0 ? score / maxScore : 0;
     if (ratio >= 0.9) return `${displayLvl}+ (Maîtrise complète)`;
     if (ratio >= 0.7) return `${displayLvl} (Très bon contrôle)`;
@@ -57,14 +57,15 @@ export function generatePEMarkdown(data: EvaluationData, options: MarkdownExport
   const isTraduction = data.examType === 'traduction';
   const compositionLabel = isComposition ? getCompositionTypeLabel(data.compositionType || 'essai') : '';
 
+  const examLabel = getExamDisplayName(level);
   const titleHeader = isComposition
     ? `# Évaluation de la Composition — ${compositionLabel}`
     : isTraduction
     ? `# Évaluation de la Traduction`
-    : `# Évaluation DELF ${level} — Production Écrite (PE)`;
+    : `# Évaluation ${examLabel} — Production Écrite (PE)`;
 
-  const maxScoreVal = Number(data.maxScore) || (isComposition ? 20 : isTraduction ? 10 : 25);
-  const totalMaxStr = String(maxScoreVal);
+  const maxScoreVal = Number(data.maxScore) || (isComposition ? 20 : isTraduction ? 10 : getMaxGlobalScore(level));
+  const totalMaxStr = formatScore(maxScoreVal);
 
   lines.push(titleHeader);
   lines.push('');
@@ -111,7 +112,7 @@ export function generatePEMarkdown(data: EvaluationData, options: MarkdownExport
         : `## 📊 Critères d'évaluation — ${compositionLabel}`)
     : isTraduction
     ? `## 📊 Critères d'évaluation de la Traduction`
-    : `## 📊 Performance Grille Officielle DELF ${level}`;
+    : `## 📊 Performance Grille Officielle ${examLabel}`;
   lines.push(perfHeader);
   lines.push('');
 
@@ -229,7 +230,7 @@ export function parseMultiplePEMarkdowns(mdContent: string): EvaluationData[] {
   }
 
   // 2. Découper par sections principales d'évaluation
-  const splitRegex = /(?=(?:^|\n)#+\s*(?:Évaluation|Bilan)\s+DELF)/i;
+  const splitRegex = /(?=(?:^|\n)#+\s*(?:Évaluation|Bilan)\s+(?:DELF|DALF))/i;
   const sections = mdContent.split(splitRegex).map(s => s.trim()).filter(Boolean);
 
   if (sections.length > 1) {
@@ -281,10 +282,20 @@ export function parseSinglePEMarkdown(md: string): EvaluationData | null {
   };
 
   // Extraction Niveau
+  const dalfHeaderMatch = md.match(/#+\s*(?:Évaluation|Bilan)\s+DALF\s+C1(?:\s*[—-]\s*(Synth[èe]se|Essai))?/i)
+    || md.match(/Performance\s+Grille\s+Officielle\s+DALF\s+C1(?:\s*[—-]\s*(Synth[èe]se|Essai))?/i);
   const levelMatch = md.match(/#+\s*(?:Évaluation|Bilan)\s+DELF\s+([A-C][1-2])/i)
-    || md.match(/- \*\*Niveau\s*:\*\*\s*([A-C][1-2])/i);
-  if (levelMatch) {
+    || md.match(/- \*\*Niveau\s*:\*\*\s*([A-C][1-2](?:_(?:SYNTHESE|ESSAI))?)/i);
+  if (dalfHeaderMatch) {
+    const sub = (dalfHeaderMatch[1] || '').toLowerCase();
+    const isEssai = sub.includes('essai') || /####\s+.*essai/i.test(md) || /####\s+.*sociolinguistique/i.test(md);
+    result.level = isEssai ? 'C1_ESSAI' : 'C1_SYNTHESE';
+    result.maxScore = 12.5;
+    result.criteriaScores = Object.fromEntries(getCriteriaKeys(result.level).map(k => [k, 0]));
+  } else if (levelMatch) {
     result.level = levelMatch[1].toUpperCase();
+    result.maxScore = getMaxGlobalScore(result.level);
+    result.criteriaScores = Object.fromEntries(getCriteriaKeys(result.level).map(k => [k, 0]));
   }
 
   // Extraction Apprenant / Classe
@@ -316,8 +327,8 @@ export function parseSinglePEMarkdown(md: string): EvaluationData | null {
   }
 
   // Extraction Score Global
-  const scoreMatch = md.match(/- \*\*Score Global\s*:\*\*\s*\*\*?(\d+(?:[.,]\d+)?)\s*(?:\/\s*(?:25|4(?:[.,]0)?))?\*\*?/i)
-    || md.match(/Score Global\s*:\s*(\d+(?:[.,]\d+)?)\s*\/\s*(?:25|4(?:[.,]0)?)/i);
+  const scoreMatch = md.match(/- \*\*Score Global\s*:\*\*\s*\*\*?(\d+(?:[.,]\d+)?)(?:\s*\/\s*\d+(?:[.,]\d+)?)?\*\*?/i)
+    || md.match(/Score Global\s*:\s*(\d+(?:[.,]\d+)?)\s*\/\s*\d+(?:[.,]\d+)?/i);
   if (scoreMatch) {
     result.globalScore = parseFloat(scoreMatch[1].replace(',', '.'));
   }
@@ -342,6 +353,8 @@ export function parseSinglePEMarkdown(md: string): EvaluationData | null {
 
   // Extraction Critères
   const criteriaMap: Record<string, string> = {
+    longueur: 'longueur',
+    objectivite: 'objectivite',
     realisation: 'realisation',
     consigne: 'realisation',
     coherence: 'coherence',
@@ -369,7 +382,7 @@ export function parseSinglePEMarkdown(md: string): EvaluationData | null {
 
     if (matchedKey) {
       // Note
-      const noteMatch = chunk.match(/- \*\*Note\s*:\*\*\s*\*\*?(\d+(?:[.,]\d+)?)\s*(?:\/\s*(?:5|1(?:[.,]0)?|0[.,][58]|1[.,]2))?\*\*?/i);
+      const noteMatch = chunk.match(/- \*\*Note\s*:\*\*\s*\*\*?(\d+(?:[.,]\d+)?)(?:\s*\/\s*\d+(?:[.,]\d+)?)?\*\*?/i);
       if (noteMatch) {
         result.criteriaScores[matchedKey] = parseFloat(noteMatch[1].replace(',', '.'));
       }

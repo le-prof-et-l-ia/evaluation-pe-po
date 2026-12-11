@@ -1,6 +1,7 @@
 import { EvaluationData } from './types';
 import { formatScore } from '../scoreUtils';
 import { DEFAULT_INTERPRETATION_CRITERIA } from './interpretationEngine';
+import { getPoExamDisplayName } from './promptUtils';
 import puppeteer from 'puppeteer';
 import fs from 'fs';
 import path from 'path';
@@ -37,6 +38,12 @@ function getScoreColor(score: number, maxScore: number = 5): string {
 }
 
 function getScoreLabel(score: number, level: string, maxScore: number = 5): string {
+  if (level === 'C1') {
+    if (score >= 4.5) return 'C1+ (Maîtrise / Excellence)';
+    if (score >= 2.5) return 'C1 (Acquis / Au niveau)';
+    if (score >= 0.5) return 'En dessous du niveau ciblé (C1)';
+    return 'Non répondu ou insuffisant';
+  }
   const isB2 = level === 'B2';
   if (isB2) {
     if (score >= 4.5) return 'B2+ (Maîtrise complète)';
@@ -128,6 +135,14 @@ const b2CriteriaLabels: Record<string, string> = {
   phonologie: "Maîtrise du système phonologique",
 };
 
+const c1CriteriaLabels: Record<string, string> = {
+  monologue: "1. Réalisation de la tâche 1 : exposé",
+  interaction: "2. Réalisation de la tâche 2 : entretien / débat",
+  lexique: "Lexique",
+  morphosyntaxe: "Morphosyntaxe",
+  phonologie: "Maîtrise du système phonologique",
+};
+
 export function buildHtml(data: EvaluationData, level: string): string {
   const isInterpretation = data?.examType === 'interpretation';
   const isB1 = level === 'B1';
@@ -172,7 +187,7 @@ export function buildHtml(data: EvaluationData, level: string): string {
     </div>`;
     }).join('');
   } else {
-    const criteriaLabels = isB1 ? b1CriteriaLabels : b2CriteriaLabels;
+    const criteriaLabels = isB1 ? b1CriteriaLabels : level === 'C1' ? c1CriteriaLabels : b2CriteriaLabels;
     criteriaRows = Object.entries(criteriaLabels).map(([key, label]) => {
       const score = Number((criteriaScores as any)[key]) || 0;
       const justification = String((justifications as any)[key] || '');
@@ -239,7 +254,7 @@ export function buildHtml(data: EvaluationData, level: string): string {
       <div style="font-size:13px; color:#64748b; font-weight:500;">
         ${isInterpretation 
           ? `Interprétation ${data?.mode === 'simultaneous' ? 'Simultanée' : 'Consécutive'} &bull; Évaluation automatisée et supervisée` 
-          : `DELF ${level} &bull; Évaluation automatisée et supervisée`}
+          : `${getPoExamDisplayName(level)} &bull; Évaluation automatisée et supervisée`}
       </div>
       <div style="font-size:12px; color:#94a3b8; margin-top:6px;">
         Candidat : <strong style="color:#334155;">${escapeHtml(data?.studentName || 'Non spécifié')}</strong>
@@ -293,7 +308,7 @@ export function buildHtml(data: EvaluationData, level: string): string {
   <!-- CRITÈRES -->
   <div style="margin-bottom:28px;">
     <h2 style="font-size:16px; font-weight:700; color:#1e293b; margin-bottom:14px;">
-      ${isInterpretation ? "📊 Performance — Grille d'évaluation d'interprétation" : `📊 Performance — Grille Officielle DELF ${level}`}
+      ${isInterpretation ? "📊 Performance — Grille d'évaluation d'interprétation" : `📊 Performance — Grille Officielle ${getPoExamDisplayName(level)}`}
     </h2>
     ${criteriaRows}
   </div>
@@ -324,7 +339,7 @@ export function buildHtml(data: EvaluationData, level: string): string {
 
   <!-- FOOTER -->
   <div style="margin-top:30px; padding-top:12px; border-top:1px solid #e2e8f0; text-align:center; font-size:9px; color:#94a3b8; page-break-inside: avoid;">
-    Généré automatiquement par Évaluation DELF — ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+    Généré automatiquement par Évaluation ${getPoExamDisplayName(level)} — ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
   </div>
 </body>
 </html>`;

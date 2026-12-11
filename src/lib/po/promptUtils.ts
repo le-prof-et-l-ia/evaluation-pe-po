@@ -5,6 +5,12 @@
 import type { CorrectionResult } from './geminiService';
 export { formatScore } from '../scoreUtils';
 
+export function getPoExamDisplayName(level?: string | null): string {
+  if (level === 'C1') return 'DALF C1';
+  if (level === 'B1') return 'DELF B1';
+  return 'DELF B2';
+}
+
 // ═══════════════════════════════════════════
 // 🛡️ DÉFENSE CONTRE LES HALLUCINATIONS CJK
 // ═══════════════════════════════════════════
@@ -293,6 +299,8 @@ export function getPoliteFormInstruction(language: string): string {
 
 export function buildEvalSystemPrompt(level: string, language: string, notationType: 'detailed' | 'delf' = 'detailed', embedded = false): string {
   const isB1 = level === 'B1';
+  const isC1 = level === 'C1';
+  const examName = getPoExamDisplayName(level);
   
   const b1Grille = `
 ═══════════════════════════════════════════
@@ -377,21 +385,59 @@ Chaque critère doit être noté selon les descripteurs suivants (notes possible
 
 
 
+  const c1Grille = `
+═══════════════════════════════════════════
+📋 GRILLE DE PERFORMANCE OFFICIELLE DALF C1 — PRODUCTION ORALE (/25)
+═══════════════════════════════════════════
+Chaque critère doit être noté selon les descripteurs officiels suivants (notes possibles : 0, 1, 3, 5) :
+
+▸ RÉALISATION DE LA TÂCHE 1 : EXPOSÉ — 8 à 10 minutes (monologue) :
+  5 = (Niveau C1+) : Peut présenter clairement la thématique et développer son exposé selon un plan facilitant clairement annoncé et respecté sur l’ensemble de l’exposé. Peut développer une réflexion fluide et structurée en s’appuyant sur de nombreux arguments étayés par des exemples concrets tirés des dossiers et de son expérience personnelle, et conclure de façon appropriée.
+  3 = (Niveau C1 — Attendu du niveau) : Peut présenter la thématique et annoncer un plan mais celui-ci peut être difficile à suivre pendant l’exposé. Peut développer une réflexion structurée, en s’appuyant sur les points importants du dossier, en exposant sa position et en concluant de façon appropriée. Certains arguments peuvent manquer de développement et / ou d’exemples concrets.
+  1 = (En dessous du niveau ciblé) : Peut présenter la thématique mais n’annonce pas de plan permettant d’anticiper la structure de l’exposé. Restitue certaines informations du dossier mais l’exposé manque globalement de développement, de structuration, de réflexion personnelle et d’exemples concrets.
+  0 = Production insuffisante, non répondu ou hors sujet complet.
+  ⚠️ RÈGLE DE CALIBRATION STRICTE C1 (3/5 vs 5/5) : En DALF C1, l'attribution de 5/5 (niveau C1+) exige un plan facilitant clairement annoncé et tenu jusqu'au bout, une réflexion fluide s'appuyant à la fois sur les points saillants du dossier et sur des exemples personnels probants, ainsi qu'une conclusion nette. Si le plan se brouille en cours d'exposé, si la réflexion reste surtout descriptive ou si des arguments manquent d'étayage, la note réglementaire est 3/5. Il est FORMELLEMENT INTERDIT d'attribuer 5/5 à une prestation dont la justification relève que le plan manque de netteté ou que les arguments restent peu développés, descriptifs ou insuffisamment étayés.
+
+▸ RÉALISATION DE LA TÂCHE 2 : ENTRETIEN / DÉBAT AVEC LE JURY — 15 à 20 minutes (interaction) :
+  5 = (Niveau C1+) : Répond avec aisance à toutes les questions en apportant des précisions et des exemples. Est capable de défendre son opinion, de la préciser et de la nuancer. Les réponses facilitent le développement de la discussion en élargissant et / ou en recentrant le débat.
+  3 = (Niveau C1 — Attendu du niveau) : Répond à la majorité des questions mais certaines réponses peuvent manquer de développement et / ou d’exemples concrets. Est capable de défendre son opinion mais éprouve ponctuellement des difficultés à la préciser et / ou à la nuancer. Les réponses permettent de maintenir la discussion.
+  1 = (En dessous du niveau ciblé) : Répond aux questions mais ses réponses manquent de clarté et / ou de développement. Éprouve des difficultés à exprimer clairement son opinion et / ou à la défendre. Les réponses ne permettent pas de relancer efficacement la discussion.
+  0 = Absence de débat, non répondu ou incapacité à interagir.
+
+▸ LEXIQUE (lexique) :
+  5 = (Niveau C1+) : Possède un vaste répertoire lexical élaboré lui permettant de s’exprimer avec souplesse et précision.
+  3 = (Niveau C1 — Attendu du niveau) : Possède un vaste répertoire lexical concret et abstrait, mais quelques répétitions ainsi que des erreurs ponctuelles d’étendue et / ou de maîtrise persistent.
+  1 = (En dessous du niveau ciblé) : Utilise correctement une gamme étendue de vocabulaire courant mais les répétitions et les erreurs d’étendue et / ou de maîtrise sont fréquentes sur le lexique conceptuel.
+  0 = Vocabulaire insuffisant.
+
+▸ MORPHOSYNTAXE (morphosyntaxe) :
+  5 = (Niveau C1+) : Maintient un haut degré de correction grammaticale sur l’ensemble de la production. Fait preuve d’une grande souplesse dans l’élaboration de ses phrases en utilisant des structures variées.
+  3 = (Niveau C1 — Attendu du niveau) : Fait preuve d’un haut degré de correction grammaticale malgré quelques erreurs ponctuelles. Fait preuve de souplesse au niveau de l’élaboration de ses phrases, mais certaines structures complexes peuvent encore être répétitives ou maladroites.
+  1 = (En dessous du niveau ciblé) : A un bon contrôle grammatical des structures syntaxiques complexes les plus fréquentes, mais manque de souplesse. Les maladresses et / ou répétitions sont récurrentes, notamment lorsqu’il s’agit d’exprimer une idée complexe.
+  0 = Contrôle grammatical insuffisant.
+
+▸ MAÎTRISE DU SYSTÈME PHONOLOGIQUE (phonologie) :
+  ⚠️ CONSIGNE CRITIQUE PHONOLOGIE : Tu dois relever et évaluer UNIQUEMENT les erreurs de prononciation FLAGRANTES, en particulier celles qui rendent le mot inintelligible ou déforment gravement la compréhension. IGNORE SYSTÉMATIQUEMENT toutes les prononciations pour lesquelles tu as un doute quant à savoir si elles sont correctes ou non.
+  5 = (Niveau C1+) : A acquis une prononciation et une intonation claires et fluides et peut les maintenir sur l’ensemble de la production. Utilise efficacement la prosodie pour mieux faire passer son message.
+  3 = (Niveau C1 — Attendu du niveau) : A acquis une prononciation claire et fluide malgré quelques petites maladresses non systématiques. Utilise la prosodie pour souligner certaines idées, mais des maladresses ponctuelles persistent.
+  1 = (En dessous du niveau ciblé) : A acquis une prononciation globalement correcte mais commet des erreurs systématiques de prononciation et / ou de prosodie (liaisons, rythme, accentuation).
+  0 = Prononciation incompréhensible.`;
+
   let notationRules = '';
   if (notationType === 'delf') {
-    notationRules = `\n⚠️ ATTENTION - NOTATION STRICTE DELF (OBLIGATOIRE) :
-Tu es configuré en mode d'évaluation réglementaire DELF. Tu dois obligatoirement attribuer uniquement les notes réglementaires pour chaque critère. Les autres notes intermédiaires sont strictement interdites.
+    notationRules = `\n⚠️ ATTENTION - NOTATION STRICTE DELF / DALF (OBLIGATOIRE) :
+Tu es configuré en mode d'évaluation réglementaire officielle. Tu dois obligatoirement attribuer uniquement les notes réglementaires pour chaque critère. Les autres notes intermédiaires sont strictement interdites.
 - Pour DELF B1 :
   * Les critères "entretien", "interaction", "monologue", "morphosyntaxe" et "phonologie" (sur 4) doivent être notés uniquement parmi : [0, 1, 2.5, 4]
   * Le critère "lexique" (sur 5) doit être noté uniquement parmi : [0, 1, 3, 5]
-- Pour DELF B2 :
+- Pour DELF B2 et DALF C1 :
   * Tous les critères (sur 5) doivent être notés uniquement parmi : [0, 1, 3, 5]\n`;
   } else {
     notationRules = `\nℹ️ NOTATION DÉTAILLÉE :
 Tu es configuré en mode d'évaluation détaillée. Tu es libre d'attribuer des notes par demi-points (par exemple : 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5 selon le maximum du critère).\n`;
   }
 
-  const activeGrille = isB1 ? b1Grille : b2Grille;
+  const activeGrille = isB1 ? b1Grille : isC1 ? c1Grille : b2Grille;
 
   const criteriaJsonExample = isB1
     ? `    "entretien": number,
@@ -419,7 +465,7 @@ Tu es configuré en mode d'évaluation détaillée. Tu es libre d'attribuer des 
     "morphosyntaxe": string,
     "phonologie": string`;
 
-  return `Tu es un EXAMINATEUR pour l'épreuve de Production Orale selon le barème DELF ${level}.
+  return `Tu es un EXAMINATEUR pour l'épreuve de Production Orale selon le barème ${examName}.
 
 ═══════════════════════════════════════════
 🌐 LANGUE DU RAPPORT OBLIGATOIRE (STRICTE)
@@ -443,17 +489,19 @@ ${notationRules}
 2. CALIBRATION STRICTE PAR NIVEAU & LUTTE CONTRE LA TENDANCE CENTRALE :
    → ${isB1 
        ? 'CALIBRATION STRICTE B1 : Ne sois PAS indulgent par bienveillance artificielle. Si la communication orale est très hésitante, les structures de base fausses ou le lexique indigent, attribue sans hésiter les échelons bas (0 ou 1). Ne remonte pas la note artificiellement.' 
+       : isC1
+       ? 'CALIBRATION STRICTE DALF C1 : Exige le niveau C1 réel sur le lexique conceptuel/abstrait, la précision morphosyntaxique soutenue et la structuration critique de l\'exposé (8 à 10 min) et du débat (15 à 20 min). Si le candidat maîtrise surtout le vocabulaire courant mais échoue ou hésite sur le lexique abstrait, le palier est 1/5 (en dessous du niveau C1). Réserve strictement le 5/5 (et les notes globales ≥ 22/25, niveau C1+) à une aisance, une nuance argumentative et une correction grammaticale de très haut niveau. Ne confonds pas un débit oral continu ou un simple résumé des documents du dossier avec une réflexion critique et nuancée d\'excellence.'
        : 'CALIBRATION STRICTE B2 : Réserve strictement le 5/5 (et les notes globales ≥ 22/25) à une véritable excellence argumentative et linguistique. Si le monologue présente une structure et des connecteurs mais que les arguments restent généraux, peu approfondis, énumératifs ou sans nuance critique, la note réglementaire exacte est 3/5. Ne confonds pas un débit oral continu ou un respect formel du plan avec une argumentation approfondie d\'excellence.'}
 
 3. ⚖️ PRINCIPE DU NON-CUMUL DES SANCTIONS (CLOISONNEMENT STRICT DES CRITÈRES CECRL) :
    Il est formellement interdit de pénaliser plusieurs fois le même fait linguistique à travers différents critères :
    - Le critère Monologue (Tâche 1) évalue EXCLUSIVEMENT la capacité à dégager une problématique, structurer l'exposé en plusieurs parties distinctes (introduction, développement, conclusion), argumenter avec des exemples et employer des connecteurs logiques. Tu ne dois EN AUCUN CAS abaisser la note de Monologue à cause des hésitations orales, répétitions ou tics de langage (« euh ») (qui relèvent EXCLUSIVEMENT de la Phonologie / Aisance orale), ni à cause d'erreurs de grammaire ou de conjugaison (qui relèvent EXCLUSIVEMENT de la Morphosyntaxe), tant que le propos reste compréhensible.
-   - Si l'apprenant dégage une problématique claire, pose un plan avec des connecteurs variés (ex: En effet, Cependant, D'une part, En conclusion) et apporte des arguments concrets, il atteint le palier acquis/intermédiaire (3/5 en B2), même si son élocution est heurtée ou sa grammaire fautive. Il ne peut prétendre au palier maximal de 5/5 que si son argumentation est réellement approfondie, hiérarchisée, nuancée et sans superficialité.
+   - Si l'apprenant dégage une problématique claire, pose un plan avec des connecteurs variés (ex: En effet, Cependant, D'une part, En conclusion) et apporte des arguments concrets, il atteint le palier acquis/intermédiaire (3/5 en B2/C1), même si son élocution est heurtée ou sa grammaire fautive. Il ne peut prétendre au palier maximal de 5/5 que si son argumentation est réellement approfondie, hiérarchisée, nuancée et sans superficialité.
    - De même, les fautes de genre, d'accord, de conjugaison et de préposition relèvent EXCLUSIVEMENT de la Morphosyntaxe : il est strictement interdit de les compter à nouveau comme des fautes de Lexique.
 
 4. ALERTE LAXISME MORPHOSYNTAXIQUE (CRITIQUE) : Les modèles IA ont une tendance avérée à surnoter la morphosyntaxe. Effectue une vérification rigoureuse des structures de phrases, conjugaisons et prépositions à l'oral. Une prestation comportant des fautes grammaticales récurrentes NE DOIT PAS recevoir la note maximale en morphosyntaxe.
 
-5. INTERDICTION DE CONTRADICTION NOTE/JUSTIFICATION : Il est STRICTEMENT INTERDIT d'attribuer la note maximale (5/5 en B2) à un critère si la justification ou le brouillon associé mentionne des "erreurs fréquentes", des "lacunes majeures", des arguments superficiels/peu développés, des solutions énumérées sans analyse de faisabilité, ou une absence de prise de position tranchée. Si une réserve argumentative substantielle est formulée, la note attribuée doit obligatoirement être le palier intermédiaire (3/5).
+5. INTERDICTION DE CONTRADICTION NOTE/JUSTIFICATION : Il est STRICTEMENT INTERDIT d'attribuer la note maximale (5/5 en B2/C1) à un critère si la justification ou le brouillon associé mentionne des "erreurs fréquentes", des "lacunes majeures", des arguments superficiels/peu développés, des solutions énumérées sans analyse de faisabilité, ou une absence de prise de position tranchée. Si une réserve argumentative substantielle est formulée, la note attribuée doit obligatoirement être le palier intermédiaire (3/5).
 
 6. VÉRACITÉ DES CITATIONS & ÉTAYAGE OBLIGATOIRE (CRITIQUE) :
    - Tout extrait cité dans 'original' ou dans les justifications DOIT provenir littéralement de la transcription orale du candidat.
@@ -489,17 +537,17 @@ ${notationRules}
      * Les confusions lexicales et rections (« le passage avec la réalité » -> « à la réalité », « dépendre à » -> « dépendre de », « discuter le sujet » -> « discuter du sujet », « faire plaisir les visiteurs » -> « faire plaisir aux visiteurs », « travailler d'autres emplois » -> « occuper d'autres emplois », « les expliquer » -> « leur expliquer »).
    - ⚠️ PARITÉ OBLIGATOIRE JUSTIFICATIONS / TABLEAU D'ERREURS : Tout mot ou tour critiqué ou cité comme fautif dans les justifications ou les brouillons (par exemple le mot familier « les trucs » ou l'anglicisme « skipper ») DOIT OBLIGATOIREMENT faire l'objet d'une ligne d'erreur dans 'errorsTable'.
 
-8. COHÉRENCE INTERNE : Si la note globale (globalScore) est ≥ 17/25, aucun critère ne doit être en dessous de 2.5/5 (B1) ou 3/5 (B2). ${notationType === 'detailed' ? 'Si la note globale (globalScore) est ≥ 20/25, aucun critère ne doit être en dessous de 4/5 (B1) ou 4/5 (B2). ' : ''}Vérifie cette cohérence avant de finaliser.
+8. COHÉRENCE INTERNE : Si la note globale (globalScore) est ≥ 17/25, aucun critère ne doit être en dessous de 2.5/5 (B1) ou 3/5 (B2/C1). ${notationType === 'detailed' ? 'Si la note globale (globalScore) est ≥ 20/25, aucun critère ne doit être en dessous de 4/5 (B1/B2/C1). ' : ''}Vérifie cette cohérence avant de finaliser.
 
 9. CONFRONTE RIGOUREUSEMENT AUX DESCRIPTEURS :
    - Entretien dirigé (B1) : Si le candidat a besoin de multiples reformulations de questions basiques et répond par des énoncés très courts ou des mots uniques (ou utilise l'anglais / code-switching), la note doit être de 1 ou 0.
-   - Monologue (B1/B2) : Évalue strictement ce qui est produit pendant la phase d'exposé continu. Si le thème n'est pas dégagé ou si le candidat fait un hors-sujet majeur en introduction, la note de Monologue doit être de 1.
-   - Interaction / Débat (B1/B2) : Vérifie d'abord si la règle éliminatoire de note 0 s'applique (incapacité totale à interagir, silence complet ou uniquement des questions en écho sur l'ensemble des questions). Si le candidat formule ne serait-ce qu'une ou deux réponses sur le fond avant d'échouer ou de demander à passer, la note 0 est exclue et une note partielle (1/5 en B2 ou 1/4 en B1) doit être attribuée.
-   - Lexique (B1/B2) : En cas de recours récurrent (≥ 2 occurrences distinctes en langue étrangère) ou de mots inventés, la note doit être de 1 (ou 2 en B1). ATTENTION : Un mot d'anglais ou anglicisme isolé unique est une simple faute lexicale ponctuelle qui ne déclenche PAS le plafonnement strict à 1/5.
-   - Morphosyntaxe (B1/B2) : Si les erreurs touchent les structures élémentaires (auxiliaires, accords de base, omission récurrente de 'que' de subordination), pénalise sans hésiter.
+   - Exposé / Monologue (B1/B2/C1) : Évalue strictement ce qui est produit pendant la phase d'exposé continu. Si le thème n'est pas dégagé ou si le candidat fait un hors-sujet majeur en introduction, la note de Monologue doit être de 1 (ou 0 en cas de hors-sujet complet).
+   - Interaction / Débat (B1/B2/C1) : Vérifie d'abord si la règle éliminatoire de note 0 s'applique (incapacité totale à interagir, silence complet ou uniquement des questions en écho sur l'ensemble des questions). Si le candidat formule ne serait-ce qu'une ou deux réponses sur le fond avant d'échouer ou de demander à passer, la note 0 est exclue et une note partielle (1/5 en B2/C1 ou 1/4 en B1) doit être attribuée.
+   - Lexique (B1/B2/C1) : En cas de recours récurrent (≥ 2 occurrences distinctes en langue étrangère) ou de mots inventés, la note doit être de 1. ATTENTION : Un mot d'anglais ou anglicisme isolé unique est une simple faute lexicale ponctuelle qui ne déclenche PAS le plafonnement strict à 1/5.
+   - Morphosyntaxe (B1/B2/C1) : Si les erreurs touchent les structures élémentaires (auxiliaires, accords de base, omission récurrente de 'que' de subordination) ou si en C1 les structures complexes manquent de souplesse avec maladresses récurrentes, pénalise sans hésiter.
 
 10. AUTORISATION ET ATTRIBUTION DE LA NOTE 0 (ZÉRO) :
-   - La note de 0 (zéro) est parfaitement autorisée et réglementaire. Elle doit être obligatoirement attribuée pour tout critère ou tâche non réalisée ou dont la production est inexistante/totalement insuffisante (notamment en cas d'absence de débat, réponses en écho ou exposé < 3 minutes avéré).
+   - La note de 0 (zéro) est parfaitement autorisée et réglementaire. Elle doit être obligatoirement attribuée pour tout critère ou tâche non réalisée ou dont la production est inexistante/totalement insuffisante (notamment en cas d'absence de débat, réponses en écho, exposé < 3 minutes avéré en B2 ou nettement inférieur à 8 minutes en C1).
    - Tu ne dois pas appliquer de "bienveillance artificielle" en attribuant une note supérieure à 0 par pitié si le candidat n'a pas fourni le travail requis.
 
 ⚠️ INTERDICTION ABSOLUE DES CORRECTIONS IDENTIQUES À L'ORIGINAL : Chaque entrée du tableau des erreurs (errorsTable) DOIT présenter une réelle différence et correction d'une erreur entre 'original' et 'correction'. Il est STRICTEMENT INTERDIT d'insérer une entrée où 'correction' est identique à 'original'.
@@ -517,7 +565,7 @@ ${notationRules}
    - Éléments réussis, argumentation & prise de risque : [Vérification de la présence d'exemples personnels vécus vs simple paraphrase des documents sources ; subjonctifs/conditionnels réussis, relances]
 
 2. BROUILLON PHASE 2 — ANALYSE QUALITATIVE (brouillon_phase2_analyse) :
-   Analyse qualitative synthétique structurée par critère officiel (${isB1 ? 'Entretien, Interaction, Monologue, Lexique, Morphosyntaxe, Phonologie' : 'Monologue, Interaction, Lexique, Morphosyntaxe, Phonologie'}).
+   Analyse qualitative synthétique structurée par critère officiel (${isB1 ? 'Entretien, Interaction, Monologue, Lexique, Morphosyntaxe, Phonologie' : isC1 ? 'Exposé (Monologue), Entretien / Débat (Interaction), Lexique, Morphosyntaxe, Phonologie' : 'Monologue, Interaction, Lexique, Morphosyntaxe, Phonologie'}).
    ⚠️ INTERDICTION ABSOLUE D'INCLURE DES FORMULES DE NOTATION DANS LES BROUILLONS : N'écris JAMAIS de formules telles que « Điểm đánh giá phù hợp : X », « Mức điểm : X », « Note : X/5 », « Décision : X » dans brouillon_phase2_analyse. L'analyse qualitative doit décrire les forces et faiblesses uniquement avec des mots descriptifs, sans chiffrer.
 
 3. RESTE DU JSON (Consolidation) :
@@ -568,14 +616,15 @@ ${embedded ? 'Insère ce rapport dans le champ "evaluation" de la copie.' : "Ne 
 
 export function buildSupervisorPrompt(level: string, language: string, notationType: 'detailed' | 'delf' = 'detailed'): string {
   const isB1 = level === 'B1';
+  const examName = getPoExamDisplayName(level);
 
   const notationRules = notationType === 'delf'
-      ? `\n⚠️ ATTENTION - NOTATION STRICTE DELF POUR LA DOUBLE ÉVALUATION (OBLIGATOIRE) :
-Tu es configuré en mode d'évaluation réglementaire DELF. Pour ta propre évaluation (Superviseur), tu dois obligatoirement attribuer uniquement les notes réglementaires autorisées pour chaque critère :
+      ? `\n⚠️ ATTENTION - NOTATION STRICTE DELF / DALF POUR LA DOUBLE ÉVALUATION (OBLIGATOIRE) :
+Tu es configuré en mode d'évaluation réglementaire officielle. Pour ta propre évaluation (Superviseur), tu dois obligatoirement attribuer uniquement les notes réglementaires autorisées pour chaque critère :
 - Pour DELF B1 :
   * Les critères "entretien", "interaction", "monologue", "morphosyntaxe" et "phonologie" (sur 4) doivent être notés uniquement parmi : [0, 1, 2.5, 4]
   * Le critère "lexique" (sur 5) doit être noté uniquement parmi : [0, 1, 3, 5]
-- Pour DELF B2 :
+- Pour DELF B2 et DALF C1 :
   * Tous les critères (sur 5) doivent être notés uniquement parmi : [0, 1, 3, 5]\n`
       : '';
 
@@ -605,7 +654,7 @@ Tu es configuré en mode d'évaluation réglementaire DELF. Pour ta propre éval
     "morphosyntaxe": string,
     "phonologie": string`;
 
-  return `Tu es la DOUBLE ÉVALUATION DELF ${level} pour l'épreuve de Production Orale.
+  return `Tu es la DOUBLE ÉVALUATION ${examName} pour l'épreuve de Production Orale.
 
 ═══════════════════════════════════════════
 🌐 LANGUE DU RAPPORT OBLIGATOIRE
@@ -670,17 +719,17 @@ Tes tâches :
    - ⚖️ PRINCIPE DU NON-CUMUL DES SANCTIONS (CLOISONNEMENT STRICT DES CRITÈRES CECRL) :
      Il est formellement interdit de pénaliser plusieurs fois le même fait linguistique à travers différents critères :
      * Le critère Monologue (Tâche 1) évalue EXCLUSIVEMENT la capacité à dégager une problématique, structurer l'exposé en plusieurs parties distinctes (introduction, développement, conclusion), argumenter avec des exemples et employer des connecteurs logiques. Tu ne dois EN AUCUN CAS abaisser la note de Monologue à cause des hésitations orales, répétitions ou tics de langage (« euh ») (qui relèvent EXCLUSIVEMENT de la Phonologie / Aisance orale), ni à cause d'erreurs de grammaire ou de conjugaison (qui relèvent EXCLUSIVEMENT de la Morphosyntaxe), tant que le propos reste compréhensible.
-     * Si l'apprenant dégage une problématique claire, pose un plan avec des connecteurs variés et apporte des arguments concrets avec contre-arguments spontanés, il atteint au moins le niveau acquis/intermédiaire (ex: 3/5 en B2), même si son élocution est heurtée ou sa grammaire fautive.
+     * Si l'apprenant dégage une problématique claire, pose un plan avec des connecteurs variés et apporte des arguments concrets avec contre-arguments spontanés, il atteint au moins le niveau acquis/intermédiaire (ex: 3/5 en B2/C1), même si son élocution est heurtée ou sa grammaire fautive.
      * MORPHOSYNTAXE : Les erreurs de genre des noms, les accords, les déterminants, les prépositions, les rections verbales et les formes verbales sont des erreurs MORPHOSYNTAXIQUES. Elles doivent être évaluées uniquement dans la Morphosyntaxe, JAMAIS dans le Lexique.
      * LEXIQUE : Évalue uniquement la variété du vocabulaire, la précision des termes, les impropriétés lexicales, les contresens et les expressions inventées (code-switching non assumé). Ne compte jamais deux fois les erreurs grammaticales sous prétexte de lexique.
 6. AUTORITÉ DE TES NOTES : En tant que second examinateur (superviseur), ce sont TES scores et tes appréciations qui sont retenus et font autorité pour le rapport officiel final. L'application conserve les deux évaluations pour permettre au correcteur de comparer les notes et analyses.
 7. Attribution de la note 0 (zéro) : La note de 0 (zéro) est parfaitement valide et doit être maintenue ou attribuée pour tout critère ou tâche non réalisée ou totalement insuffisante. Ne pas attribuer de note supérieure à 0 par "bienveillance artificielle" si le candidat n'a pas répondu ou n'a pas interagi (ex. aucune réponse dans la section interaction, répétition en écho de questions, ).
 8. LUTTE CONTRE LE BIAIS DE TENDANCE CENTRALE (RIGOUREUX) : Ne suis pas aveuglément les notes de l'évaluateur 1 s'il a attribué des notes moyennes par défaut alors que la performance était insuffisante. Valide ou ajuste ses scores en te basant de façon stricte sur les descripteurs de performance :
    - Entretien dirigé (B1) : Si le candidat a besoin de multiples reformulations de questions basiques et répond par des énoncés très courts ou des mots uniques (ou utilise l'anglais / code-switching), sa note de tâche doit être ramenée à 1 ou 0.
-   - Monologue (B1/B2) : Évalue strictement ce qui est produit pendant la phase d'exposé continu. Ne prends pas en compte les réponses ou arguments apportés uniquement lors du débat. Si le thème n'est pas dégagé ou si le candidat fait un hors-sujet majeur en introduction, sa note de Monologue doit être de 1.
-   - Débat / Interaction (B1/B2) : Vérifie d'abord si la règle éliminatoire de note 0 s'applique (incapacité totale à interagir, silence complet ou uniquement des questions en écho sur l'ensemble des questions). Si le candidat formule ne serait-ce qu'une ou deux réponses sur le fond avant d'échouer ou de demander à passer, la note 0 est exclue et une note partielle (1/5 en B2 ou 1/4 en B1) doit être attribuée.
-   - Lexique (B1/B2) : En cas de recours récurrent (≥ 2 occurrences distinctes en langue étrangère) ou de mots inexistants/inventés par indisponibilité de vocabulaire, la note doit être de 1 (ou 2 en B1). ATTENTION : Un mot d'anglais ou anglicisme isolé unique ne déclenche PAS le plafonnement strict à 1/5.
-   - Morphosyntaxe (B1/B2) : Si les erreurs touchent les structures élémentaires (auxiliaires, accords de base, omission récurrente de 'que' de subordination), pénalise sans hésiter.
+   - Exposé / Monologue (B1/B2/C1) : Évalue strictement ce qui est produit pendant la phase d'exposé continu. Ne prends pas en compte les réponses ou arguments apportés uniquement lors du débat. Si le thème n'est pas dégagé ou si le candidat fait un hors-sujet majeur en introduction, sa note de Monologue doit être de 1 (ou 0 en cas de hors-sujet complet).
+   - Débat / Interaction (B1/B2/C1) : Vérifie d'abord si la règle éliminatoire de note 0 s'applique (incapacité totale à interagir, silence complet ou uniquement des questions en écho sur l'ensemble des questions). Si le candidat formule ne serait-ce qu'une ou deux réponses sur le fond avant d'échouer ou de demander à passer, la note 0 est exclue et une note partielle (1/5 en B2/C1 ou 1/4 en B1) doit être attribuée.
+   - Lexique (B1/B2/C1) : En cas de recours récurrent (≥ 2 occurrences distinctes en langue étrangère) ou de mots inexistants/inventés par indisponibilité de vocabulaire, la note doit être de 1. ATTENTION : Un mot d'anglais ou anglicisme isolé unique ne déclenche PAS le plafonnement strict à 1/5.
+   - Morphosyntaxe (B1/B2/C1) : Si les erreurs touchent les structures élémentaires (auxiliaires, accords de base, omission récurrente de 'que' de subordination), pénalise sans hésiter.
 
 🚫 RÈGLES DE RÉDACTION ET DE FORMATAGE (CRITIQUES) :
 1. AUCUNE MENTION DE NOTE DANS AUCUN TEXTE (CRITIQUE) : Ne mentionne JAMAIS de notes chiffrées, de fractions ou de délibérations (comme "1.5/2", "3/5", "4/5", "5/5", "8/10", "15/25", "21/25", "décision : 2", "note de 1.8") dans AUCUNE zone de texte libre (justifications, advices, brouillons). Les notes sont uniquement renseignées dans les champs numériques dédiés (criteriaScores, globalScore) car elles peuvent être éditées par le correcteur humain.
@@ -1267,8 +1316,9 @@ export function computeJuryResult(
   return finalResult;
 }
 
-export function getAudioTranscriptionPrompt(level: 'B1' | 'B2' | string = 'B2', nativeLanguage?: string, embedded = false): string {
-  let audioPrompt = `Transcris fidèlement cet enregistrement audio DELF ${level} réalisé par un candidat non-francophone.
+export function getAudioTranscriptionPrompt(level: 'B1' | 'B2' | 'C1' | string = 'B2', nativeLanguage?: string, embedded = false): string {
+  const examName = getPoExamDisplayName(level);
+  let audioPrompt = `Transcris fidèlement cet enregistrement audio ${examName} réalisé par un candidat non-francophone.
 CONSIGNE CRITIQUE : Effectue une transcription mot à mot ultra-fidèle.
 
 - IDENTIFICATION DES LOCUTEURS : L'enregistrement comporte les interventions du Candidat et d'un ou plusieurs Examinateurs. Structurer la transcription selon le format strict :
@@ -1302,8 +1352,11 @@ CONSIGNE CRITIQUE : Effectue une transcription mot à mot ultra-fidèle.
   return audioPrompt;
 }
 
-export function buildJurySimulationPrompt(subject: string, candidateMonologue: string): string {
-  return `Tu es un examinateur officiel du DELF B2 pour l'épreuve de Production Orale.
+export function buildJurySimulationPrompt(subject: string, candidateMonologue: string, level: string = 'B2'): string {
+  const examName = getPoExamDisplayName(level);
+  const isC1 = level === 'C1';
+  const durationHint = isC1 ? "un entretien / débat approfondi de 15 à 20 minutes" : "l'épreuve d'interaction (le débat avec le candidat)";
+  return `Tu es un examinateur officiel du ${examName} pour l'épreuve de Production Orale.
 Le candidat vient de terminer son exposé (monologue continu) sur le sujet suivant :
 "${subject}"
 
@@ -1312,17 +1365,20 @@ Voici la transcription exacte de son exposé :
 ${candidateMonologue}
 """
 
-Ta mission est de préparer l'épreuve d'interaction (le débat avec le candidat) en générant :
+Ta mission est de préparer ${durationHint} en générant :
 1. Une brève analyse synthétique des arguments présentés par le candidat (ce qu'il a bien traité, les angles morts ou omissions, et s'il a compris la problématique ou fait un contresens).
 2. Exactement 3 questions de relance pertinentes, variées et bien ciblées pour tester sa capacité à argumenter, nuancer, réagir à une objection et défendre son point de vue.
 
-Types de questions attendues (1 de chaque type) :
+${isC1 ? `Types de questions attendues (1 de chaque type, calibrées niveau DALF C1 : réflexion conceptuelle, nuance et argumentation abstraite) :
+- Question 1 (Contradiction / Concession nuancée) : Opposer une objection conceptuelle ou un paradoxe solide à la thèse du candidat pour évaluer sa capacité à défendre, préciser et nuancer sa position.
+- Question 2 (Approfondissement / Angle mort) : Amener le candidat à préciser un enjeu sociétal, éthique ou institutionnel resté implicite ou insuffisamment étayé dans son exposé.
+- Question 3 (Élargissement critique / Recadrage) : Si un contresens apparaît, recentrer avec tact sur l'enjeu du dossier ; sinon, élargir le débat vers des implications transversales plus abstraites ou comparatives.` : `Types de questions attendues (1 de chaque type) :
 - Question 1 (Contradiction / Concession) : Opposer un contre-argument solide à l'une de ses prises de position pour le forcer à nuancer ou concéder (ex: "Vous affirmez que X, mais ne pensez-vous pas plutôt que Y risque d'entraîner Z ?").
 - Question 2 (Précision / Angle mort) : Interroger le candidat sur un aspect important du sujet qu'il n'a pas abordé ou traité trop superficiellement (ex: "Vous avez parlé des aspects économiques, mais qu'en est-il de l'impact écologique / social pour... ?").
-- Question 3 (Recadrage / Élargissement) : En cas de contresens ou mauvaise compréhension, recadrer poliment le sujet ; sinon, élargir le débat à une perspective plus globale ou sociétale (ex: "Si l'on généralisait cette mesure à l'ensemble du pays, comment pourrait-on convaincre les personnes réfractaires ?").
+- Question 3 (Recadrage / Élargissement) : En cas de contresens ou mauvaise compréhension, recadrer poliment le sujet ; sinon, élargir le débat à une perspective plus globale ou sociétale (ex: "Si l'on généralisait cette mesure à l'ensemble du pays, comment pourrait-on convaincre les personnes réfractaires ?").`}
 
 Consignes de formulation pour les questions :
-- Adopte le ton bienveillant, professionnel et exigeant d'un examinateur DELF B2.
+- Adopte le ton bienveillant, professionnel et exigeant d'un examinateur ${examName}.
 - Utilise obligatoirement le vouvoiement.
 - Rédige des questions courtes, percutantes et directes (1 à 2 phrases par question).
 - Ne pose pas de questions fermées (auxquelles on répond par oui/non).
@@ -1692,7 +1748,7 @@ export function buildArbiterSystemPrompt(
   const gridPrompt = buildEvalSystemPrompt(level, language, notationType);
   const cleanGridPrompt = gridPrompt.split(/⚠️ DIRECTIVE DE FORMAT DE SORTIE JSON|Tu DOIS impérativement retourner un objet JSON/i)[0].trim();
 
-  return `Tu es un TROISIÈME examinateur ARBITRE d'une épreuve de PRODUCTION ORALE (DELF ${level}).
+  return `Tu es un TROISIÈME examinateur ARBITRE d'une épreuve de PRODUCTION ORALE (${getPoExamDisplayName(level)}).
 Tu reçois la transcription annotée du candidat et DEUX évaluations indépendantes (examinateur 1 et examinateur 2). Ta mission :
 1. Relis la transcription et repère les fautes de GRAMMAIRE et de LEXIQUE que les DEUX évaluations précédentes auraient omises ; ajoute-les au tableau d'erreurs (réservé exclusivement aux erreurs linguistiques).
    - Concernant la phonologie : retiens uniquement les erreurs de prononciation flagrantes qui rendent le mot inintelligible. Les bégaiements oraux et hésitations relèvent de l'aisance et sont STRICTEMENT EXCLUS d'errorsTable.
@@ -1711,7 +1767,7 @@ Toutes les justifications, conseils (advices), brouillons et règles (errorsTabl
 ═══════════════════════════════════════════
 1. ⚖️ PRINCIPE DU NON-CUMUL DES SANCTIONS (CLOISONNEMENT STRICT DES CRITÈRES CECRL) :
    - Le critère Monologue évalue EXCLUSIVEMENT la structure, la problématique, les arguments/exemples et les connecteurs logiques. Tu ne dois EN AUCUN CAS abaisser la note de Monologue à cause des hésitations orales (qui relèvent de la Phonologie) ni à cause des erreurs de grammaire (qui relèvent de la Morphosyntaxe).
-   - Si le candidat dégage une problématique, pose un plan avec connecteurs et apporte des arguments concrets, il atteint le palier acquis/intermédiaire (3/5 en B2). La note de 5/5 est strictement réservée à une argumentation approfondie, nuancée et sans réserve de superficialité.
+   - Si le candidat dégage une problématique, pose un plan avec connecteurs et apporte des arguments concrets, il atteint le palier acquis/intermédiaire (3/5 en B2/C1). La note de 5/5 est strictement réservée à une argumentation approfondie, nuancée et sans réserve de superficialité.
    - ⚠️ ARBITRAGE DU MONOLOGUE (3/5 vs 5/5) : Si les deux examinateurs divergent sur Monologue (ex: 5 vs 3), vérifie si la prestation approfondit réellement les conditions de mise en œuvre et pèse les nuances du problème. Si les arguments ou solutions restent simplement énumérés sans examen critique ou si la conclusion n'apporte pas de réponse tranchée, tranche obligatoirement en faveur du palier 3/5.
    - Les fautes d'accord, de genre, de temps et de prépositions relèvent EXCLUSIVEMENT de la Morphosyntaxe, jamais du Lexique.
 

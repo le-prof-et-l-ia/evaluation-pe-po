@@ -1,6 +1,7 @@
 import { EvaluationData } from './types';
 import { getFriendlyModelName } from '../modelNames';
 import { formatScore } from '../scoreUtils';
+import { getPoExamDisplayName } from './promptUtils';
 
 interface MarkdownExportOptions {
   level?: string;
@@ -26,7 +27,21 @@ const b2CriteriaLabels: Record<string, { label: string; maxScore: number }> = {
   phonologie: { label: "Maîtrise du système phonologique", maxScore: 5 },
 };
 
+const c1CriteriaLabels: Record<string, { label: string; maxScore: number }> = {
+  monologue: { label: "Réalisation de la tâche 1 : exposé", maxScore: 5 },
+  interaction: { label: "Réalisation de la tâche 2 : entretien / débat", maxScore: 5 },
+  lexique: { label: "Lexique", maxScore: 5 },
+  morphosyntaxe: { label: "Morphosyntaxe", maxScore: 5 },
+  phonologie: { label: "Maîtrise du système phonologique", maxScore: 5 },
+};
+
 function getScoreLabel(score: number, level: string, maxScore: number = 5): string {
+  if (level === 'C1') {
+    if (score >= 4.5) return 'C1+ (Maîtrise / Excellence)';
+    if (score >= 2.5) return 'C1 (Acquis / Au niveau)';
+    if (score >= 0.5) return 'En dessous du niveau ciblé (C1)';
+    return 'Non répondu ou production insuffisante';
+  }
   const isB2 = level === 'B2';
   if (isB2) {
     if (score >= 4.5) return 'B2+ (Maîtrise complète)';
@@ -43,8 +58,9 @@ function getScoreLabel(score: number, level: string, maxScore: number = 5): stri
 export function generatePOMarkdown(data: EvaluationData, options: MarkdownExportOptions = {}): string {
   const level = options.level || 'B2';
   const isB1 = level === 'B1';
+  const examName = getPoExamDisplayName(level);
   const maxGlobal = 25;
-  const criteriaConfig = isB1 ? b1CriteriaLabels : b2CriteriaLabels;
+  const criteriaConfig = isB1 ? b1CriteriaLabels : level === 'C1' ? c1CriteriaLabels : b2CriteriaLabels;
   const globalScore = Number(data.globalScore) || 0;
   const effectiveSubject = options.subject || data.subject || 'Sujet non spécifié';
   const llmName = options.evalModel ? getFriendlyModelName(options.evalModel) : (data.modelUsed ? getFriendlyModelName(data.modelUsed) : 'Non spécifié');
@@ -58,7 +74,7 @@ export function generatePOMarkdown(data: EvaluationData, options: MarkdownExport
 
   const lines: string[] = [];
 
-  lines.push(`# Évaluation DELF ${level} — Production Orale (PO)`);
+  lines.push(`# Évaluation ${examName} — Production Orale (PO)`);
   lines.push('');
   lines.push(`- **Apprenant :** ${data.studentName || 'Non spécifié'}${data.className ? ` (${data.className})` : ''}`);
   if (data.studentEmail) {
@@ -98,7 +114,7 @@ export function generatePOMarkdown(data: EvaluationData, options: MarkdownExport
   lines.push('');
 
   // 3. Performance et critères
-  lines.push(`## 📊 Performance Grille Officielle DELF ${level}`);
+  lines.push(`## 📊 Performance Grille Officielle ${examName}`);
   lines.push('');
 
   const criteriaScores = (data.criteriaScores || {}) as Record<string, any>;

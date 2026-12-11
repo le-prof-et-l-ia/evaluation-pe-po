@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { GitCompare, FileText, Zap } from "lucide-react";
 import { formatScore } from "@/lib/scoreUtils";
 import { DEFAULT_INTERPRETATION_CRITERIA } from "@/lib/po/interpretationEngine";
+import { getPoExamDisplayName } from "@/lib/po/promptUtils";
 import Aide from "@/components/Aide";
 
 interface ComparisonModalProps {
@@ -38,11 +39,21 @@ const grilleB2: PoCritere[] = [
   { key: "phonologie", label: "Maîtrise du système phonologique", maxScore: 5 },
 ];
 
+const grilleC1: PoCritere[] = [
+  { key: "monologue", label: "Réalisation de la tâche 1 : exposé", maxScore: 5 },
+  { key: "interaction", label: "Réalisation de la tâche 2 : entretien / débat", maxScore: 5 },
+  { key: "lexique", label: "Lexique", maxScore: 5 },
+  { key: "morphosyntaxe", label: "Morphosyntaxe", maxScore: 5 },
+  { key: "phonologie", label: "Maîtrise du système phonologique", maxScore: 5 },
+];
+
 function grillePour(level: string, data: any): PoCritere[] {
   if (data?.firstEval?.examType === "interpretation" || data?.examType === "interpretation") {
     return DEFAULT_INTERPRETATION_CRITERIA;
   }
-  return level === "B1" ? grilleB1 : grilleB2;
+  if (level === "B1") return grilleB1;
+  if (level === "C1") return grilleC1;
+  return grilleB2;
 }
 
 export default function ComparisonModal({
@@ -79,7 +90,7 @@ export default function ComparisonModal({
             <div className="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
               <h3 className="text-2xl font-black text-slate-800 flex items-center gap-3">
                 <GitCompare className="w-7 h-7 text-fuchsia-600" />
-                Analyse de la double évaluation PO (DELF {level})
+                Analyse de la double évaluation PO ({getPoExamDisplayName(level)})
                 <Aide cle="c_cmpColonnes" taille={18} />
               </h3>
               <button onClick={() => setComparisonModalData(null)} className="p-2 border-2 border-slate-200 rounded-full text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-all font-bold">

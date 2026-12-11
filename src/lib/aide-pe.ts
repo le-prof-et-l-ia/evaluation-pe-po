@@ -12,7 +12,7 @@ export const AIDE_PE = {
   pe_epreuve: {
     titre: "Type d'épreuve",
     texte: [
-      "Choisissez ce que vous corrigez. DELF B1 et B2 utilisent la grille officielle.",
+      "Choisissez ce que vous corrigez. DELF B1, DELF B2 et DALF C1 (Synthèse /12,5 et Essai /12,5) utilisent les grilles officielles.",
       "Traduction, Dictée, Grammaire et Composition affichent d'abord un panneau où saisir votre texte de référence, votre corrigé et votre barème.",
     ],
   },

@@ -14,8 +14,8 @@ Ce lien fournit toujours la version la plus récente. Consultez ensuite la secti
 
 ### Correction
 
-- **DELF B1 et B2** : production écrite (PE) et production orale (PO), selon les grilles officielles.
-  - À l'oral : monologue suivi, débat, entretien, avec une évaluation en deux étapes (exposé, puis relances et questions générées pour la seconde partie).
+- **DELF B1, DELF B2 et DALF C1** : production écrite (PE : DELF B1/B2 sur 25, DALF C1 synthèse sur 12,5 et essai sur 12,5 avec dossier source optionnel) et production orale (PO : sur 25), selon les grilles officielles.
+  - À l'oral : monologue suivi / exposé, débat / entretien avec le jury, entretien dirigé (B1), avec une évaluation en deux étapes en DELF B2 et DALF C1 (exposé, puis relances et questions générées pour la seconde partie).
 - **Dictées** : barème classique (/10) ou de concours (/20 avec points négatifs).
 - **Rédactions** de niveau collège (type DNB) et **dissertations** de niveau lycée (type baccalauréat de français), sur 20.
 - **Essais en langue étrangère**, **traductions**, **exercices de grammaire** et **interprétation consécutive**.
@@ -73,9 +73,10 @@ Accédez ensuite à [http://127.0.0.1:3000](http://127.0.0.1:3000).
 
 ## Référentiels officiels
 
-Les grilles d'évaluation et les descripteurs de performance du DELF sont publiés par France Éducation international. Consultez-les sur son site :
+Les grilles d'évaluation et les descripteurs de performance du DELF et du DALF sont publiés par France Éducation international. Consultez-les sur son site :
 
 - [DELF B1](https://www.france-education-international.fr/diplome/delf-tout-public/niveau-b1)
 - [DELF B2](https://www.france-education-international.fr/diplome/delf-tout-public/niveau-b2)
+- [France Éducation international (grilles et référentiels DALF C1)](https://www.france-education-international.fr/)
 
 L'application intègre ses propres critères d'évaluation : elle n'a pas besoin de ces documents pour fonctionner.

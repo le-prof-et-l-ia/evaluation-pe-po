@@ -5,7 +5,7 @@ import { Send, Save, Edit3, Loader2, Printer, FileText, CheckCircle, X, GitCompa
 import { motion, AnimatePresence } from "framer-motion";
 import { generatePEMarkdown } from "@/lib/markdownGenerator";
 import { formatScore } from "@/lib/scoreUtils";
-import { getCriteriaConfig } from "@/lib/promptUtils";
+import { getCriteriaConfig, getExamDisplayName, getMaxGlobalScore, getScoreOptionsForCriterion, isDalfC1Level } from "@/lib/promptUtils";
 import { DEFAULT_TRANSLATION_CRITERIA } from "@/lib/traductionEngine";
 import Aide from "@/components/Aide";
 import { getCompositionCriteria, getCompositionTypeLabel, type CompositionSubType } from "@/lib/compositionEngine";
@@ -44,7 +44,7 @@ export interface EvaluationData {
   id?: string;
 
   // Propriétés spécifiques aux types d'épreuves personnalisées
-  examType?: 'delf' | 'dictee' | 'traduction' | 'grammaire' | 'interpretation' | 'composition';
+  examType?: 'delf' | 'dalf_c1' | 'dictee' | 'traduction' | 'grammaire' | 'interpretation' | 'composition';
   maxScore?: number;
   penaltiesTotal?: number;
   breakdown?: {
@@ -225,24 +225,38 @@ const getCardScoreStyle = (score: number, maxScore: number = 5): string => {
 };
 
 const getScoreLabel = (note: number, level: string = 'B2', maxScore: number = 5) => {
+  const displayLevel = isDalfC1Level(level) ? 'C1' : level;
+  if (isDalfC1Level(level)) {
+    if (maxScore === 0.5) {
+      return (note || 0) >= 0.5
+        ? "Consigne de longueur respectée (200–240 mots)"
+        : "Consigne de longueur non respectée (< 200 ou > 240 mots)";
+    }
+    const ratio = maxScore > 0 ? (note || 0) / maxScore : 0;
+    if (ratio >= 0.85) return `Niveau C1+ (Maîtrise complète)`;
+    if (ratio >= 0.55) return `Niveau C1 (Acquis / Au niveau)`;
+    if (ratio >= 0.2) return `En dessous du niveau ciblé (C1)`;
+    return "Non répondu ou production insuffisante";
+  }
   if (maxScore !== 5) {
     const ratio = maxScore > 0 ? (note || 0) / maxScore : 0;
-    if (ratio >= 0.8) return `Niveau B2+ (Maîtrise complète)`;
-    if (ratio >= 0.6) return `Niveau B2 (Très bon contrôle)`;
-    if (ratio >= 0.5) return `Niveau B2 (Acquis / Au niveau)`;
-    if (ratio >= 0.35) return `En dessous du niveau B2 (Transition)`;
-    return `En dessous du niveau B2 (Insuffisant)`;
+    if (ratio >= 0.8) return `Niveau ${displayLevel}+ (Maîtrise complète)`;
+    if (ratio >= 0.6) return `Niveau ${displayLevel} (Très bon contrôle)`;
+    if (ratio >= 0.5) return `Niveau ${displayLevel} (Acquis / Au niveau)`;
+    if (ratio >= 0.35) return `En dessous du niveau ${displayLevel} (Transition)`;
+    return `En dessous du niveau ${displayLevel} (Insuffisant)`;
   }
   const rounded = Math.floor(note);
-  if (rounded === 5) return `Niveau ${level}+ (Maîtrise complète)`;
-  if (rounded === 4) return `Niveau ${level} (Très bon contrôle)`;
-  if (rounded === 3) return `Niveau ${level} (Acquis / Au niveau)`;
-  if (rounded === 2) return `En dessous du niveau ${level} (Transition)`;
-  if (rounded === 1) return `En dessous du niveau ${level} (Insuffisant)`;
+  if (rounded === 5) return `Niveau ${displayLevel}+ (Maîtrise complète)`;
+  if (rounded === 4) return `Niveau ${displayLevel} (Très bon contrôle)`;
+  if (rounded === 3) return `Niveau ${displayLevel} (Acquis / Au niveau)`;
+  if (rounded === 2) return `En dessous du niveau ${displayLevel} (Transition)`;
+  if (rounded === 1) return `En dessous du niveau ${displayLevel} (Insuffisant)`;
   return "Non répondu ou production insuffisante";
 };
 
 const CriterionCard = ({ 
+  criterionKey,
   label, 
   score, 
   maxScore = 5,
@@ -256,6 +270,7 @@ const CriterionCard = ({
   gradingMode = 'delf',
   afficherAide = false
 }: { 
+  criterionKey?: string,
   label: string, 
   score: number, 
   maxScore?: number,
@@ -272,6 +287,15 @@ const CriterionCard = ({
   const [isOpen, setIsOpen] = useState(true);
 
   const options = useMemo(() => {
+    if (isDalfC1Level(level) && criterionKey) {
+      const base = [...getScoreOptionsForCriterion(level, criterionKey, gradingMode, maxScore)].sort((a, b) => b - a);
+      const safeScore = Math.round((score || 0) * 10) / 10;
+      if (!base.includes(safeScore)) {
+        base.push(safeScore);
+        base.sort((a, b) => b - a);
+      }
+      return base;
+    }
     if (maxScore !== 5) {
       const opts: number[] = [];
       const steps = Math.round(maxScore * 10);
@@ -292,7 +316,7 @@ const CriterionCard = ({
       return copy;
     }
     return base;
-  }, [score, gradingMode, maxScore, level]);
+  }, [score, gradingMode, maxScore, level, criterionKey]);
 
   const cardStyle = getCardScoreStyle(score, maxScore);
   const formattedScore = formatScore(score);
@@ -342,7 +366,7 @@ const CriterionCard = ({
           <div className={"bg-blue-50/50 p-6 rounded-2xl flex-1 border border-blue-50 print:p-0 print:bg-transparent print:border-none print:mb-2"}>
               <h5 className={"font-black text-xs uppercase tracking-widest text-blue-600 mb-3 flex items-center print:hidden"}>
                   <svg className={"w-4 h-4 mr-2"} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path></svg>
-                  Descripteurs de performance DELF
+                  Descripteurs de performance {isDalfC1Level(level) ? 'DALF' : 'DELF'}
                   {afficherAide && <Aide cle="c_descripteurs" taille={14} className="ml-1.5" />}
               </h5>
               {isEditing ? (
@@ -688,7 +712,7 @@ export default function EvaluationResultView({
     setSuggestedMatches([]);
   };
 
-  const maxGlobal = editableData.maxScore !== undefined ? editableData.maxScore : 25;
+  const maxGlobal = editableData.maxScore !== undefined ? editableData.maxScore : getMaxGlobalScore(level);
   const passThreshold = maxGlobal / 2;
 
   const criteriaList: any[] = useMemo(() => {
@@ -720,7 +744,7 @@ export default function EvaluationResultView({
   const corpsHistorique = () => {
     const d: any = latestRef.current;
     const effectiveSubject = subject || d.subject || d._comparison?.firstEval?.subject || d._comparison?.secondEval?.subject || "";
-    return jsonHistorique('pe', { ...d, subject: effectiveSubject, level });
+    return jsonHistorique('pe', { ...d, subject: effectiveSubject, level, maxScore: d.maxScore ?? getMaxGlobalScore(level) });
   };
 
   // Les retouches de l'évaluation en cours sont remises à zéro quand une nouvelle évaluation arrive.
@@ -854,7 +878,7 @@ export default function EvaluationResultView({
       } else if (editableData.file) {
         baseName = editableData.file.split(".")[0];
       } else {
-        baseName = "Bilan_DELF_" + level;
+        baseName = "Bilan_" + getExamDisplayName(level).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
       }
       a.download = baseName + "_" + dateStr + ".pdf";
       document.body.appendChild(a);
@@ -866,7 +890,7 @@ export default function EvaluationResultView({
       const resHistorique = await fetch("/api/history", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: jsonHistorique('pe', { ...editableData, subject: effectiveSubject, level }),
+        body: jsonHistorique('pe', { ...editableData, subject: effectiveSubject, level, maxScore: editableData.maxScore ?? getMaxGlobalScore(level) }),
       }).catch(err => { console.error("Erreur sauvegarde historique:", err); return null; });
       if (resHistorique?.ok) {
         setSaveState('idle');
@@ -931,7 +955,7 @@ export default function EvaluationResultView({
       } else if (editableData.file) {
         baseName = editableData.file.split(".")[0];
       } else {
-        baseName = "Bilan_DELF_" + level;
+        baseName = "Bilan_" + getExamDisplayName(level).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
       }
       a.download = baseName + "_" + dateStr + ".md";
       document.body.appendChild(a);
@@ -1143,13 +1167,13 @@ export default function EvaluationResultView({
                           : editableData.examType === 'dictee' ? 'Dictée'
                           : editableData.examType === 'traduction' ? 'Traduction'
                           : editableData.examType === 'grammaire' ? 'Exercices de Grammaire'
-                          : `Examen DELF ${level}`} — {editableData.studentName || "Anonyme"} {editableData.className ? `(${editableData.className})` : ""} {editableData.subject ? `— ${editableData.subject}` : ""}
+                          : `Examen ${getExamDisplayName(level)}`} — {editableData.studentName || "Anonyme"} {editableData.className ? `(${editableData.className})` : ""} {editableData.subject ? `— ${editableData.subject}` : ""}
                       </p>
                   </div>
                   <div className="flex flex-col items-center gap-3">
                     <div className={"px-10 py-6 rounded-[2rem] border-2 flex flex-col items-center justify-center min-w-[180px] shadow-xl transition-all transform hover:scale-[1.02] " + scoreColor}>
                         <span className={"text-xs font-black uppercase tracking-[0.2em] mb-1 opacity-70"}>Note Finale</span>
-                        <p className={"text-6xl font-black"}>{formatScore(editableData.globalScore)}<span className={"text-3xl opacity-50"}>/{maxGlobal}</span></p>
+                        <p className={"text-6xl font-black"}>{formatScore(editableData.globalScore)}<span className={"text-3xl opacity-50"}>/{formatScore(maxGlobal)}</span></p>
                     </div>
                     {saveState !== 'idle' && (
                       <p className={"no-print text-xs font-bold text-center max-w-[260px] " + (saveState === 'saved' ? "text-emerald-600" : saveState === 'saving' || saveState === 'pending' ? "text-blue-500" : "text-amber-600")}>
@@ -1414,8 +1438,8 @@ export default function EvaluationResultView({
             </div>
           )}
 
-          {/* SECTION TRADUCTION, COMPOSITION & DELF */}
-          {(editableData.examType === 'traduction' || editableData.examType === 'composition' || !editableData.examType || editableData.examType === 'delf') && (
+          {/* SECTION TRADUCTION, COMPOSITION & DELF / DALF */}
+          {(editableData.examType === 'traduction' || editableData.examType === 'composition' || !editableData.examType || editableData.examType === 'delf' || editableData.examType === 'dalf_c1') && (
             <div className={"space-y-6 pt-8 border-t border-slate-100"}>
               {editableData.examType === 'traduction' && editableData.sourceText && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1432,9 +1456,11 @@ export default function EvaluationResultView({
                 </div>
               )}
 
-              {editableData.examType === 'composition' && editableData.corpusText && (
+              {(editableData.examType === 'composition' || isDalfC1Level(level)) && editableData.corpusText && (
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                  <h4 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-1.5">Texte support ou Corpus documentaire</h4>
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-1.5">
+                    {isDalfC1Level(level) ? "Dossier de textes sources" : "Texte support ou Corpus documentaire"}
+                  </h4>
                   <p className="text-xs font-serif text-slate-800 leading-relaxed whitespace-pre-wrap">{editableData.corpusText}</p>
                 </div>
               )}
@@ -1477,6 +1503,7 @@ export default function EvaluationResultView({
                         </div>
                       )}
                       <CriterionCard 
+                        criterionKey={crit.key}
                         label={crit.label} 
                         score={editableData.criteriaScores ? editableData.criteriaScores[crit.key] : 0} 
                         maxScore={crit.maxScore}
@@ -1617,17 +1644,17 @@ export default function EvaluationResultView({
                     <tfoot className="bg-slate-100 font-black">
                       <tr>
                         <td className="px-4 py-3 uppercase text-xs text-slate-500">Note Finale Retenue</td>
-                        <td className="px-4 py-3 text-center border-l border-slate-200 text-slate-500">{formatScore(comparisonModalData.firstEval.globalScore)}/{maxGlobal}</td>
-                        <td className="px-4 py-3 text-center border-l border-slate-200 text-slate-500">{formatScore(comparisonModalData.secondEval.globalScore)}/{maxGlobal}</td>
+                        <td className="px-4 py-3 text-center border-l border-slate-200 text-slate-500">{formatScore(comparisonModalData.firstEval.globalScore)}/{formatScore(maxGlobal)}</td>
+                        <td className="px-4 py-3 text-center border-l border-slate-200 text-slate-500">{formatScore(comparisonModalData.secondEval.globalScore)}/{formatScore(maxGlobal)}</td>
                         {comparisonModalData.thirdEval && (
-                          <td className="px-4 py-3 text-center border-l border-slate-200 text-violet-700 bg-violet-50/40">{formatScore(comparisonModalData.thirdEval.globalScore)}/{maxGlobal}</td>
+                          <td className="px-4 py-3 text-center border-l border-slate-200 text-violet-700 bg-violet-50/40">{formatScore(comparisonModalData.thirdEval.globalScore)}/{formatScore(maxGlobal)}</td>
                         )}
                         <td className="px-4 py-3 text-center border-l border-slate-200 text-slate-800 text-lg">
                           {formatScore(editableData.globalScore !== undefined
                             ? editableData.globalScore
                             : (comparisonModalData.thirdEval
                                 ? comparisonModalData.thirdEval.globalScore
-                                : (comparisonModalData.secondEval.globalScore ?? comparisonModalData.firstEval.globalScore)))}/{maxGlobal}
+                                : (comparisonModalData.secondEval.globalScore ?? comparisonModalData.firstEval.globalScore)))}/{formatScore(maxGlobal)}
                         </td>
                       </tr>
                     </tfoot>

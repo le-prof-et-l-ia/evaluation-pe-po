@@ -9,12 +9,14 @@ export async function POST(req: Request) {
       supervisionModel,
       apiKeys,
       gradingMode = 'delf',
+      nativeLanguage,
+      corpusText,
       examType
     } = body;
 
-    // La double évaluation suit la grille DELF : on la refuse pour les autres épreuves.
+    // La double évaluation suit la grille officielle (DELF B1/B2 et DALF C1) : on la refuse pour les autres épreuves.
     if (examType && ['dictee', 'traduction', 'grammaire', 'composition'].includes(examType)) {
-      return NextResponse.json({ error: "La double évaluation n'est disponible que pour le DELF (pas pour la dictée, la traduction, la grammaire ni la composition)." }, { status: 400 });
+      return NextResponse.json({ error: "La double évaluation n'est disponible que pour le DELF et le DALF (pas pour la dictée, la traduction, la grammaire ni la composition)." }, { status: 400 });
     }
 
     if (!result || !text || !subject) {
@@ -23,7 +25,7 @@ export async function POST(req: Request) {
 
     const supervisedResult: any = await superviseEvaluation(
       result, text, subject, language || 'FR', temperature || 0.3,
-      supervisionModel || 'gemini-4-hydrogen', level || 'B2', apiKeys?.gemini, undefined, gradingMode
+      supervisionModel || 'gemini-4-hydrogen', level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage, corpusText
     );
 
     if (supervisedResult._comparison) {

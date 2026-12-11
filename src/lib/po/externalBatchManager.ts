@@ -4,6 +4,7 @@ import {
   buildEvalSystemPrompt,
   buildSupervisorPrompt,
   getAudioTranscriptionPrompt,
+  getPoExamDisplayName,
   safeParseJson,
 } from './promptUtils';
 import {
@@ -51,7 +52,7 @@ export interface ImportBatchExternalParams {
   examConfig?: ConfigEpreuve;
 }
 
-const DOUBLE_EVAL_DELF_SEULEMENT = "La double évaluation est réservée au DELF B1 et B2 : pour l'interprétation, la première évaluation est conservée.";
+const DOUBLE_EVAL_DELF_SEULEMENT = "La double évaluation est réservée aux épreuves DELF B1/B2 et DALF C1 : pour l'interprétation, la première évaluation est conservée.";
 
 /**
  * Prépare l'arborescence et les fichiers d'instructions pour l'IA externe de bureau
@@ -71,7 +72,7 @@ export async function prepareBatchExternalPackage(params: PrepareBatchExternalPa
   if (!fs.existsSync(sourcesDir)) fs.mkdirSync(sourcesDir, { recursive: true });
   if (!fs.existsSync(livrablesDir)) fs.mkdirSync(livrablesDir, { recursive: true });
 
-  const examTitle = horsDelf ? 'Interprétation' : `DELF ${config.level}`;
+  const examTitle = horsDelf ? 'Interprétation' : getPoExamDisplayName(config.level);
   const criteriaList = CRITERIA_BY_LEVEL[config.level] || CRITERIA_BY_LEVEL.B2;
   const criteriaKeys = criteriaList.join(', ');
 

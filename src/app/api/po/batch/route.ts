@@ -1,4 +1,5 @@
 import { evaluateProduction, extractText, superviseEvaluation, evaluateInterpretation } from '@/lib/po/geminiService';
+import { getPoExamDisplayName } from '@/lib/po/promptUtils';
 import { generatePdfBuffer } from '@/lib/po/pdfGenerator';
 import { sanitizeFilename, timestampSlug, uniqueFilePath } from '@/lib/pathSafety';
 import fs from 'fs';
@@ -238,7 +239,8 @@ export async function POST(req: Request) {
                   });
 
                   const pdfBuffer = await generatePdfBuffer(evaluationResult, level || 'B2');
-                  const fallbackPrefix = `Bilan_DELF_${level || 'B2'}`;
+                  const levelLabel = getPoExamDisplayName(level || 'B2');
+                  const fallbackPrefix = `Bilan_${levelLabel.replace(/\s+/g, '_')}`;
                   const baseName = sanitizeFilename(
                     evaluationResult.studentName ||
                     recipient.split('@')[0] ||
@@ -252,7 +254,6 @@ export async function POST(req: Request) {
                     console.warn(`[PO Batch] Copie locale impossible pour ${file} : ${writeErr?.message}`);
                   }
 
-                  const levelLabel = `DELF ${level || 'B2'}`;
                   const subjectHeader = isInterpretation ? "Votre bilan d'évaluation — Interprétation orale" : `Votre bilan de production orale ${levelLabel}`;
                   const bodyIntro = isInterpretation ? "Voici le bilan de votre interprétation orale." : `Voici le bilan de votre production orale ${levelLabel}.`;
                   await transporter.sendMail({

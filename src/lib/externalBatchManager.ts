@@ -7,6 +7,8 @@ import {
   buildSupervisorUserPrompt,
   getOcrPrompt,
   getCriteriaKeys,
+  getExamDisplayName,
+  getMaxGlobalScore,
   safeParseJson,
 } from './promptUtils';
 import {
@@ -53,7 +55,7 @@ export interface ImportBatchExternalParams {
   examConfig?: ConfigEpreuve;
 }
 
-const DOUBLE_EVAL_DELF_SEULEMENT = "La double évaluation est réservée au DELF B1 et B2 : pour cette épreuve, la première évaluation est conservée.";
+const DOUBLE_EVAL_DELF_SEULEMENT = "La double évaluation est réservée aux épreuves DELF B1/B2 et DALF C1 : pour cette épreuve, la première évaluation est conservée.";
 
 /**
  * Prépare l'arborescence et les fichiers d'instructions pour l'IA externe
@@ -74,8 +76,12 @@ export async function prepareBatchExternalPackage(params: PrepareBatchExternalPa
   if (!fs.existsSync(sourcesDir)) fs.mkdirSync(sourcesDir, { recursive: true });
   if (!fs.existsSync(livrablesDir)) fs.mkdirSync(livrablesDir, { recursive: true });
 
-  const examTitle = horsDelf ? (obtenirEpreuve('pe', examType)?.libelle || 'Épreuve') : `DELF ${config.level}`;
+  const examTitle = horsDelf ? (obtenirEpreuve('pe', examType)?.libelle || 'Épreuve') : getExamDisplayName(config.level);
   const criteriaKeys = getCriteriaKeys(config.level).join(', ');
+  const sampleGlobalScore = getMaxGlobalScore(config.level) === 12.5 ? 9.5 : 15;
+  const corpusSection = config.corpusText?.trim()
+    ? `\n## 📚 Dossier de textes sources (commun à toutes les copies)\n${config.corpusText.trim()}\n`
+    : '';
 
   let instructionsMd = '';
 
@@ -125,7 +131,7 @@ Total de copies à évaluer : ${items.length}
 Tu es l'EXAMINATEUR INITIAL officiel. Tu dois évaluer chacune des copies listées ci-dessous en appliquant la grille et les consignes de notation.
 
 ## 📌 Grille et consignes de notation
-${systemPrompt}
+${systemPrompt}${corpusSection}
 
 ## 📂 Copies à évaluer :
 Les textes de chaque copie ont été déposés dans le dossier :
@@ -135,7 +141,7 @@ ${items.map((it, idx) => {
   const baseName = sanitizeFilename(it.file.replace(/\.[^.]+$/, ''));
   const sourcePath = path.join(sourcesDir, `${baseName}.md`);
   // Écriture du fichier source
-  const sourceContent = `# Copie : ${it.file}\n\n## Sujet :\n${it.subject || 'Sujet standard DELF'}\n\n## Transcription de l'étudiant :\n${it.transcription || ''}\n`;
+  const sourceContent = `# Copie : ${it.file}\n\n## Sujet :\n${it.subject || `Sujet standard ${examTitle}`}\n\n## Transcription de l'étudiant :\n${it.transcription || ''}\n`;
   try { fs.writeFileSync(sourcePath, sourceContent, 'utf-8'); } catch (e) { /* ignore */ }
 
   return `${idx + 1}. Copie : \`${it.file}\` -> Fichier source : \`${sourcePath}\``;
@@ -157,7 +163,7 @@ Schéma JSON attendu :
   "transcription": "<transcription>",
   "brouillon_phase1_audit": "...",
   "brouillon_phase2_analyse": "...",
-  "globalScore": 15,
+  "globalScore": ${sampleGlobalScore},
   "criteriaScores": { ${criteriaKeys} },
   "justifications": { ${criteriaKeys} },
   "advices": { ${criteriaKeys} },
@@ -179,7 +185,7 @@ Tu es la DOUBLE ÉVALUATION (examinateur superviseur d'autorité). Tu dois analy
 **RÈGLE D'OR :** Tes notes et ton rapport font autorité et seront retenus pour le bilan de l'élève. L'application compare automatiquement ton rapport avec le 1er examinateur pour l'audit du correcteur.
 
 ## 📌 Consignes du Superviseur
-${neutralizeExternalPrompt(supervisorPrompt)}
+${neutralizeExternalPrompt(supervisorPrompt)}${corpusSection}
 
 ## 📂 Fiches des copies à superviser :
 Les données complètes de chaque copie (texte + évaluation du 1er correcteur) ont été déposées dans :
@@ -215,7 +221,7 @@ Schéma JSON attendu :
   "transcription": "<transcription>",
   "brouillon_phase1_audit": "...",
   "brouillon_phase2_analyse": "...",
-  "globalScore": 15,
+  "globalScore": ${sampleGlobalScore},
   "criteriaScores": { ${criteriaKeys} },
   "justifications": { ${criteriaKeys} },
   "advices": { ${criteriaKeys} },

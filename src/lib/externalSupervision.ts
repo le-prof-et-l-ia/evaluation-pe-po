@@ -22,6 +22,7 @@ import {
   safeParseJson,
   getCriteriaKeys,
   getOcrPrompt,
+  getExamDisplayName,
 } from './promptUtils';
 import { parseMultiplePEMarkdowns } from './markdownGenerator';
 import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from './externalPromptSafety';
@@ -42,6 +43,7 @@ export interface ExternalSupervisionConfig {
   language: string;
   gradingMode: 'detailed' | 'delf';
   nativeLanguage?: string;
+  corpusText?: string;
 }
 
 export interface ExternalSupervisionReturn {
@@ -75,8 +77,11 @@ export function buildExternalSupervisionMarkdown(
   const cleanSystemPrompt = systemPrompt.split("IMPORTANT: Retourne un objet JSON")[0].trim();
 
   const ids = tasks.map(t => JSON.stringify(t.fileId)).join(', ');
-  const examTitle = `DELF ${config.level}`;
+  const examTitle = getExamDisplayName(config.level);
   const criteriaKeys = getCriteriaKeys(config.level).join(', ');
+  const corpusSection = config.corpusText?.trim()
+    ? `\n## Dossier de textes sources (commun à toutes les copies)\n${config.corpusText.trim()}\n`
+    : '';
 
   const header = `# Double évaluation externe ${examTitle}
  
@@ -98,11 +103,11 @@ Réponds **uniquement** par un unique tableau JSON valide, sans aucun texte avan
 - 🚫 ZÉRO LIEN OU URL MARKDOWN : Aucun lien hypertexte \`[texte](url)\` ni adresse web dans aucun champ (brouillons, justifications, advices, règles). Tout doit être en texte brut imprimable.
 
 ## Consignes du superviseur (identiques pour toutes les copies)
-${cleanSystemPrompt}
+${cleanSystemPrompt}${corpusSection}
 `;
 
   const blocks = tasks.map((task, i) => {
-    const userPrompt = buildSupervisorUserPrompt(task.subject, task.transcription, stripEvalForExternalPrompt(task.result1), config.language);
+    const userPrompt = buildSupervisorUserPrompt(task.subject, task.transcription, stripEvalForExternalPrompt(task.result1), config.language, config.level);
     return `---
 
 ## Copie ${i + 1} — fileId : \`${task.fileId}\`
@@ -378,8 +383,11 @@ export function buildArbiterMarkdown(
   // Nettoyer la grille de notation des directives JSON obsolètes et conflictuelles de l'évaluateur 1
   const cleanGridPrompt = gridPrompt.split(/⚠️ DIRECTIVE DE FORMAT DE SORTIE JSON|Tu DOIS impérativement retourner un objet JSON/i)[0].trim();
   const ids = tasks.map(t => JSON.stringify(t.fileId)).join(', ');
-  const examTitle = `du DELF ${config.level}`;
+  const examTitle = `du ${getExamDisplayName(config.level)}`;
   const criteriaKeys = getCriteriaKeys(config.level).join(', ');
+  const corpusSection = config.corpusText?.trim()
+    ? `\n## Dossier de textes sources (commun aux copies)\n${config.corpusText.trim()}\n`
+    : '';
 
   const header = `# 3e évaluation (ARBITRE) — ${examTitle} Production Écrite
 
@@ -417,7 +425,7 @@ Réponds **uniquement** par un unique tableau JSON valide, sans texte autour :
 - En plus du JSON, présente aussi \`comparisonNotes\` en clair dans le chat, à titre d'information.
 
 ## Grille et règles de notation (rappel)
-${cleanGridPrompt}
+${cleanGridPrompt}${corpusSection}
 `;
 
   const blocks = tasks.map((task, i) => {
@@ -563,8 +571,11 @@ export function buildExternalInitialMarkdown(
   config: ExternalSupervisionConfig,
 ): string {
   const ids = tasks.map(t => JSON.stringify(t.fileId)).join(', ');
-  const examTitle = `DELF ${config.level}`;
+  const examTitle = getExamDisplayName(config.level);
   const criteriaKeys = getCriteriaKeys(config.level).join(', ');
+  const corpusSection = config.corpusText?.trim()
+    ? `\n## Dossier de textes sources (commun à toutes les copies)\n${config.corpusText.trim()}\n`
+    : '';
   const needsTranscription = tasks.some(t => !t.transcription || !t.transcription.trim());
   const gridPrompt = buildEvalSystemPrompt(config.level, config.language, config.gradingMode, config.nativeLanguage, needsTranscription);
 
@@ -611,7 +622,7 @@ Réponds **uniquement** par un unique tableau JSON valide, sans texte autour${ne
 - Le champ \`evaluation\` doit respecter le schéma JSON : \`studentEmail\`, \`studentName\`, \`transcription\`, \`brouillon_phase1_audit\`, \`brouillon_phase2_analyse\`, \`globalScore\`, \`criteriaScores\` {${criteriaKeys}}, \`justifications\` {${criteriaKeys}}, \`advices\` {${criteriaKeys}}, \`errorsTable\` [ { original, correction, rule } ].
 ${needsTranscription ? '- Si le fichier joint est inaccessible ou que tu ne peux en transcrire aucun passage du candidat, utilise seulement `{ "transcription": "" }` comme objet `evaluation` de cette copie. N\'invente aucun texte ni aucune note.\n' : ''}${ocrSection}
 ## ${needsTranscription ? '⚖️ Étape 2 — ' : ''}Grille et règles de notation
-${gridPrompt}
+${gridPrompt}${corpusSection}
 `;
 
   const blocks = tasks.map((task, i) => {
@@ -619,7 +630,7 @@ ${gridPrompt}
     const effectiveTranscription = hasTranscription
       ? task.transcription
       : "[À TRANSCRIRE DEPUIS L'IMAGE OU LE PDF JOINT — Applique l'étape 1, puis évalue le texte ainsi obtenu selon l'étape 2.]";
-    const userPrompt = buildEvalUserPrompt(task.subject, effectiveTranscription, config.language, !hasTranscription);
+    const userPrompt = buildEvalUserPrompt(task.subject, effectiveTranscription, config.language, !hasTranscription, config.level);
     return `---
  
 ## Copie ${i + 1} — fileId : \`${task.fileId}\`

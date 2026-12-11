@@ -2,6 +2,7 @@
 
 import Aide from "@/components/Aide";
 import { useState, useEffect } from "react";
+import { getExamDisplayName, getMaxGlobalScore, isDalfC1Level } from "@/lib/promptUtils";
 import { FileText, Trash2, Search, Calendar, Award, User, RefreshCw, ChevronRight, Download, Brain, AlertTriangle, Upload, Pencil, Check, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { parseMultiplePEMarkdowns } from "@/lib/markdownGenerator";
@@ -298,7 +299,9 @@ export default function HistoryView({ onSelectRecord }: Props) {
       (r.className && r.className.toLowerCase().includes(searchTerm.toLowerCase()));
     
     const matchLevel = filterLevel === "ALL"
-      || (filterLevel.startsWith("type:") ? r.examType === filterLevel.slice(5) : r.level === filterLevel);
+      || (filterLevel === "C1"
+          ? isDalfC1Level(r.level)
+          : (filterLevel.startsWith("type:") ? r.examType === filterLevel.slice(5) : r.level === filterLevel));
 
     return matchType && matchSearch && matchLevel;
   });
@@ -444,6 +447,12 @@ export default function HistoryView({ onSelectRecord }: Props) {
                 >
                   DELF B2
                 </button>
+                <button 
+                  onClick={() => setFilterLevel("C1")} 
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${filterLevel === 'C1' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-blue-700'}`}
+                >
+                  DALF C1
+                </button>
                 {typesPresents.map(t => (
                   <button
                     key={t}
@@ -581,13 +590,14 @@ export default function HistoryView({ onSelectRecord }: Props) {
                             record.examType === 'traduction' ? 'bg-cyan-100 text-cyan-800' :
                             record.examType === 'grammaire' ? 'bg-orange-100 text-orange-800' :
                             record.examType === 'interpretation' ? 'bg-teal-100 text-teal-800' :
+                            isDalfC1Level(record.level) ? 'bg-violet-50 text-violet-700' :
                             record.level === 'B2' ? 'bg-sky-50 text-sky-600' : 'bg-amber-50 text-amber-600'
                           }`}>
                             {record.examType === 'dictee' ? 'Dictée' :
                              record.examType === 'traduction' ? 'Traduction' :
                              record.examType === 'grammaire' ? 'Grammaire' :
                              record.examType === 'interpretation' ? 'Interprétation' :
-                             (record.level || 'Non précisé')}
+                             record.level ? getExamDisplayName(record.level) : 'Non précisé'}
                           </span>
                           <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
                             (record.type || 'pe') === 'po' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
@@ -600,7 +610,7 @@ export default function HistoryView({ onSelectRecord }: Props) {
                         <div className="inline-flex flex-col items-center">
                           <span className="text-base font-black text-slate-800">{formatScore(record.globalScore)}</span>
                           <span className="text-[10px] text-slate-400 font-bold -mt-1">
-                            /{record.maxScore || (['dictee', 'traduction', 'grammaire', 'interpretation'].includes(record.examType || '') ? 10 : 25)}
+                            /{formatScore(record.maxScore || (['dictee', 'traduction', 'grammaire', 'interpretation'].includes(record.examType || '') ? 10 : getMaxGlobalScore(record.level)))}
                           </span>
                         </div>
                       </td>

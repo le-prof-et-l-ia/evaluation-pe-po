@@ -13,7 +13,7 @@ import MaintenanceView from "@/components/MaintenanceView";
 import HistoryView from "@/components/HistoryView";
 import SubjectGeneratorView from "@/components/po/SubjectGeneratorView";
 import * as XLSX from "xlsx";
-import { getAudioTranscriptionPrompt, sanitizeScores, sanitizeHallucinations } from "@/lib/po/promptUtils";
+import { getAudioTranscriptionPrompt, getPoExamDisplayName, sanitizeScores, sanitizeHallucinations } from "@/lib/po/promptUtils";
 import ExternalSupervisionModal from "@/components/po/ExternalSupervisionModal";
 import { obtenirEpreuve, evaluationExterneDisponible, doubleEvaluationDisponible, estDelf, AVERTISSEMENT_INTERPRETATION, type ConfigEpreuve } from "@/lib/epreuves/registre";
 import { parseExternalSupervisionResults, escapeControlCharactersInStrings, type ExternalSupervisionTask } from "@/lib/po/externalSupervision";
@@ -505,7 +505,7 @@ export default function Home() {
           apiKeys: Object.fromEntries(Object.entries(apiKeys).map(([k, v]) => [k, { ...v, keyMode }])),
           ocrKeyMode,
           notationType,
-          examType: isInterp ? 'interpretation' : 'delf',
+          examType: isInterp ? 'interpretation' : (examType === 'dalf_c1' ? 'dalf_c1' : 'delf'),
           sourceSpeech: interpretationSourceSpeech,
           interpretationMode,
           maxScore: customMaxScore,
@@ -700,10 +700,10 @@ export default function Home() {
       // L'épreuve affichée suit celle du bilan rouvert (sinon : mauvais barème, mauvaise grille).
       if (detailedData.examType === 'interpretation') {
         setExamType('interpretation');
-      } else if (detailedData.level === 'B1' || detailedData.level === 'B2') {
+      } else if (detailedData.level === 'B1' || detailedData.level === 'B2' || detailedData.level === 'C1') {
         handleLevelChange(detailedData.level);
       } else if (examType === 'interpretation') {
-        setExamType(level === 'B1' ? 'delf_b1' : 'delf_b2');
+        setExamType(level === 'B1' ? 'delf_b1' : level === 'C1' ? 'dalf_c1' : 'delf_b2');
       }
       setMode("SINGLE");
       setMainView("CORRECTION");
@@ -714,10 +714,10 @@ export default function Home() {
   };
 
   // L'évaluation par IA externe (copier-coller et dossier d'échange) est ouverte à toute
-  // épreuve inscrite au registre avec une version externe (DELF B1/B2, interprétation).
-  // La double évaluation reste réservée au DELF.
+  // épreuve inscrite au registre avec une version externe (DELF B1/B2, DALF C1, interprétation).
+  // La double évaluation reste réservée au DELF B1/B2 et au DALF C1.
   const externalEvalSupported = evaluationExterneDisponible('po', examType);
-  const DOUBLE_EVAL_DELF_ONLY_MSG = "La double évaluation est disponible pour le DELF B1 et B2 uniquement : sa grille de contrôle est celle du DELF. Pour l'interprétation, la première évaluation est conservée.";
+  const DOUBLE_EVAL_DELF_ONLY_MSG = "La double évaluation est disponible pour le DELF B1/B2 et le DALF C1 uniquement. Pour l'interprétation, la première évaluation est conservée.";
 
   /** Configuration de l'interprétation pour l'évaluation par IA externe (registre des épreuves). */
   const buildExamConfig = (): ConfigEpreuve => ({
@@ -1059,7 +1059,7 @@ export default function Home() {
       } else if (finalData.studentEmail) {
         baseName = finalData.studentEmail.split("@")[0];
       } else {
-        baseName = "Bilan_DELF_" + level;
+        baseName = "Bilan_" + getPoExamDisplayName(level).replace(/\s+/g, "_");
       }
       a.download = baseName + "_" + dateStr + ".pdf";
       document.body.appendChild(a);
@@ -1184,7 +1184,8 @@ export default function Home() {
         body: JSON.stringify({
           subject,
           transcription: transcriptionPart1,
-          apiKeys
+          apiKeys,
+          level,
         })
       });
       if (!res.ok) {
@@ -1263,7 +1264,7 @@ export default function Home() {
       setDraftStudentName(draft.studentName || "");
       setDraftStudentEmail(draft.studentEmail || "");
       setDraftClassId(draft.classId || "");
-      setLevel(draft.level || "B2");
+      handleLevelChange(draft.level || "B2");
       setLanguage(draft.language || "FR");
     } catch (e: any) {
       alert("Erreur reprise brouillon : " + e.message);
@@ -1435,7 +1436,7 @@ export default function Home() {
     abortControllerRef.current = controller;
     
     // Formater le texte fusionné
-    const mergedText = `=== DÉBUT DE LA PRODUCTION ORALE DELF ${level} ===
+    const mergedText = `=== DÉBUT DE LA PRODUCTION ORALE ${getPoExamDisplayName(level)} ===
 
 --- PARTIE 1 : EXPOSÉ (MONOLOGUE SUIVI) ---
 Candidat :
@@ -2065,7 +2066,7 @@ ${transcriptionPart2}
           apiKeys: Object.fromEntries(Object.entries(apiKeys).map(([k, v]) => [k, { ...v, keyMode }])),
           nativeLanguage,
           notationType,
-          examType: examType === 'interpretation' ? 'interpretation' : 'delf',
+          examType: examType === 'interpretation' ? 'interpretation' : (examType === 'dalf_c1' ? 'dalf_c1' : 'delf'),
           sourceSpeech: interpretationSourceSpeech,
           interpretationMode,
           maxScore: customMaxScore,
@@ -2432,7 +2433,7 @@ ${transcriptionPart2}
     }
 
     // Écrire le fichier Excel et déclencher le téléchargement
-    XLSX.writeFile(wb, `resultats_evaluation_delf_${level.toLowerCase()}.xlsx`);
+    XLSX.writeFile(wb, `resultats_evaluation_${level === 'C1' ? 'dalf_' : 'delf_'}${level.toLowerCase()}.xlsx`);
   };
 
   const handleRetryAllFailed = async () => {
@@ -2915,7 +2916,7 @@ ${transcriptionPart2}
                           <textarea value={emailBody} onChange={e => setEmailBody(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs h-32 focus:ring-2 focus:ring-blue-500/20 outline-none resize-none" />
                         </div>
                         <button onClick={() => {
-                          setEmailSubject(`Votre bilan de production orale DELF ${level}`);
+                          setEmailSubject(`Votre bilan de production orale ${getPoExamDisplayName(level)}`);
                           setEmailBody(`Bonjour,\n\nVoici la correction de votre production orale.\n\nBien cordialement,\n\n${signature || "L'équipe pédagogique"}`);
                         }} className="w-full py-2 text-[10px] font-bold text-slate-400 hover:text-blue-600 transition-colors uppercase tracking-widest flex items-center justify-center gap-1"><RotateCcw className="w-3 h-3"/> Réinitialiser</button>
                       </div>
@@ -2942,7 +2943,7 @@ ${transcriptionPart2}
         {mainView === "CORRECTION" ? (
           <>
             <header className="print:hidden flex justify-between items-center p-8 pb-4 border-b border-slate-50">
-          <h2 className="text-2xl font-bold flex items-center gap-3"><LayoutDashboard className="w-6 h-6 text-blue-500" /> {mode === "SINGLE" ? (evaluationResult ? `Correction ${examType === 'interpretation' ? 'Interprétation' : level} Terminée` : "Nouvelle évaluation") : mode === "TWO_STAGE" ? (evaluationResult ? `Correction ${level} Terminée` : "Évaluation en 2 étapes") : "Traitement par Lot"}</h2>
+          <h2 className="text-2xl font-bold flex items-center gap-3"><LayoutDashboard className="w-6 h-6 text-blue-500" /> {mode === "SINGLE" ? (evaluationResult ? `Correction ${examType === 'interpretation' ? 'Interprétation' : getPoExamDisplayName(level)} Terminée` : "Nouvelle évaluation") : mode === "TWO_STAGE" ? (evaluationResult ? `Correction ${getPoExamDisplayName(level)} Terminée` : "Évaluation en 2 étapes") : "Traitement par Lot"}</h2>
           <div className="flex flex-col items-end gap-2.5 bg-slate-50 px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold">
             {/* Première ligne : Type d'épreuve et Notation */}
             <div className="flex items-center gap-6 w-full justify-start">
@@ -2962,6 +2963,12 @@ ${transcriptionPart2}
                     className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${examType === 'delf_b2' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
                   >
                     DELF B2
+                  </button>
+                  <button 
+                    onClick={() => handleExamTypeChange("dalf_c1")} 
+                    className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${examType === 'dalf_c1' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
+                  >
+                    DALF C1
                   </button>
                   <button 
                     onClick={() => handleExamTypeChange("interpretation")} 
@@ -2986,7 +2993,7 @@ ${transcriptionPart2}
                       onClick={() => setNotationType('delf')} 
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${notationType === 'delf' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
                     >
-                      {level === 'B1' ? 'DELF B1' : 'DELF (0, 1, 3, 5)'}
+                      {level === 'B1' ? 'DELF B1' : level === 'C1' ? 'DALF C1 (0, 1, 3, 5)' : 'DELF (0, 1, 3, 5)'}
                     </button>
                     <button 
                       onClick={() => setNotationType('detailed')} 
@@ -3051,7 +3058,7 @@ ${transcriptionPart2}
                 {/* Sujet DELF si B1/B2 */}
                 {examType !== 'interpretation' && (
                   <div className="space-y-2">
-                    <div className="flex justify-between items-center bg-slate-100/50 p-2 rounded-xl"><div className="flex items-center gap-1.5 ml-2"><label className="text-sm font-bold text-slate-700">Sujet de l'épreuve orale DELF {level}</label><Aide cle="partage_sujet" taille={16} /></div><button onClick={() => setSubject("")} className="text-[10px] text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest flex items-center gap-1 mr-2"><RotateCcw className="w-3 h-3"/> Reset</button></div>
+                    <div className="flex justify-between items-center bg-slate-100/50 p-2 rounded-xl"><div className="flex items-center gap-1.5 ml-2"><label className="text-sm font-bold text-slate-700">Sujet de l'épreuve orale {getPoExamDisplayName(level)}</label><Aide cle="partage_sujet" taille={16} /></div><button onClick={() => setSubject("")} className="text-[10px] text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest flex items-center gap-1 mr-2"><RotateCcw className="w-3 h-3"/> Reset</button></div>
                     <textarea value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm h-24 focus:ring-2 focus:ring-blue-500/20 outline-none resize-none" placeholder="Décrivez le sujet de production orale..."/>
                   </div>
                 )}
@@ -3225,10 +3232,10 @@ ${transcriptionPart2}
               <motion.div key="two-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6 h-full p-4">
 
                 
-                {examType !== 'delf_b2' ? (
+                {examType !== 'delf_b2' && examType !== 'dalf_c1' ? (
                   <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-3xl p-6 text-sm space-y-2">
-                    <p className="font-bold flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-amber-600" /> Le mode 2 Étapes concerne uniquement le DELF B2</p>
-                    <p>Il suit le déroulement de l'épreuve B2 : un exposé, puis un débat avec des questions de relance. Choisissez « DELF B2 » à côté de « Épreuve » en haut de la page pour l'utiliser. Pour le DELF B1 ou l'interprétation, utilisez les onglets « Unique » ou « Lot ».</p>
+                    <p className="font-bold flex items-center gap-2"><AlertTriangle className="w-5 h-5 text-amber-600" /> Le mode 2 Étapes concerne le DELF B2 et le DALF C1</p>
+                    <p>Il suit le déroulement de l'épreuve : un exposé, puis un débat avec des questions de relance. Choisissez « DELF B2 » ou « DALF C1 » à côté de « Épreuve » en haut de la page pour l'utiliser. Pour le DELF B1 ou l'interprétation, utilisez les onglets « Unique » ou « Lot ».</p>
                   </div>
                 ) : selectedDraft === null ? (
                   // LISTE DES BROUILLONS & FORMULAIRE CRÉATION PARTIE 1
@@ -3413,7 +3420,7 @@ ${transcriptionPart2}
                         <div className="flex-grow flex flex-col items-center justify-center text-slate-400 p-8">
                           <FolderOpen className="w-12 h-12 stroke-[1.5] mb-2 text-slate-300" />
                           <p className="text-sm font-semibold">Aucun dossier en attente d'évaluation.</p>
-                          <p className="text-xs text-slate-400 mt-1 text-center">Créez un nouveau dossier à gauche pour initier le processus DELF B2 PO.</p>
+                          <p className="text-xs text-slate-400 mt-1 text-center">Créez un nouveau dossier à gauche pour initier le processus DELF B2 ou DALF C1 PO.</p>
                         </div>
                       ) : (
                         <div className="flex-grow overflow-y-auto max-h-[600px] pr-2 space-y-3">
@@ -3974,7 +3981,7 @@ ${transcriptionPart2}
                                'Phonologie': 'phonologie'
                              }).map(([label, key]) => {
                                 const val = (item.criteriaScores as any)[key] as number;
-                                const maxScore = (level === 'B1' && key === 'lexique') || level === 'B2' ? 5 : 4;
+                                const maxScore = (level === 'B1' && key !== 'lexique') ? 4 : 5;
                                 let baseOptions: number[];
                                 if (notationType === 'delf') {
                                   if (level === 'B1') {
@@ -4297,14 +4304,14 @@ ${transcriptionPart2}
                       <p className="text-xs text-slate-500">
                         {examType === 'interpretation'
                           ? "Épreuve d'Interprétation (audio / discours source)"
-                          : `Session d'épreuve orale DELF ${level}`}
+                          : `Session d'épreuve orale ${getPoExamDisplayName(level)}`}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="px-3 py-1 bg-white border border-blue-200 text-blue-700 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                      {examType.toUpperCase()}
+                      {estDelf(examType) ? getPoExamDisplayName(level) : examType.toUpperCase()}
                     </span>
                     <span className="px-3 py-1 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold shadow-xs">
                       Note sur {examType === 'interpretation' ? customMaxScore : 25} pts
@@ -4334,7 +4341,7 @@ ${transcriptionPart2}
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-blue-600" />
                         <label className="text-sm font-bold text-slate-800">
-                          Sujet commun de l'épreuve orale DELF {level} (Optionnel)
+                          Sujet commun de l'épreuve orale {getPoExamDisplayName(level)} (Optionnel)
                         </label>
                         <Aide cle="partage_sujetLot" taille={16} />
                       </div>

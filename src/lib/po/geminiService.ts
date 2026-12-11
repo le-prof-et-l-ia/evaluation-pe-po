@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { buildEvalSystemPrompt, buildSupervisorPrompt, buildEvalUserPrompt, buildSupervisorUserPrompt, buildLoopVerificationPrompt, computeJuryResult, sanitizeScores, sanitizeHallucinations, getAudioTranscriptionPrompt, buildGenerateQuestionsPrompt, safeParseJson, cleanEvalForPrompt, buildArbiterSystemPrompt, buildArbiterUserPrompt } from './promptUtils';
+import { buildEvalSystemPrompt, buildSupervisorPrompt, buildEvalUserPrompt, buildSupervisorUserPrompt, buildLoopVerificationPrompt, computeJuryResult, sanitizeScores, sanitizeHallucinations, getAudioTranscriptionPrompt, buildGenerateQuestionsPrompt, getPoExamDisplayName, safeParseJson, cleanEvalForPrompt, buildArbiterSystemPrompt, buildArbiterUserPrompt } from './promptUtils';
 import { finalizeArbiter } from './externalSupervision';
 import { getFriendlyModelName } from '../modelNames';
 import { buildInterpretationSystemPrompt, buildInterpretationUserPrompt, DEFAULT_INTERPRETATION_CRITERIA } from './interpretationEngine';
@@ -606,7 +606,7 @@ export async function extractText(
     ['application/octet-stream', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'audio/x-caf', 'audio/aac', 'audio/flac', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/mp3', 'audio/mpeg'].includes(mimeType);
   const prompt = isAudio 
     ? getAudioTranscriptionPrompt(level, nativeLanguage)
-    : `Transcris fidèlement ce texte DELF ${level}.\nCONSIGNE DE FILTRAGE : Ne transcris QUE l'écriture manuscrite rédigée par l'étudiant. Ignore absolument tout le texte imprimé en caractères d'imprimerie (police machine), y compris s'il est dans une langue autre que le français (par exemple, des en-têtes pré-imprimés en vietnamien comme "Họ và tên", "SBD", des consignes d'examen, des numéros de pages, ou la marque du papier comme "Clairefontaine" ou "Seyes").\nCONSIGNE CRITIQUE : Ignore totalement les passages raturés, barrés ou gribouillés. Ne les remplace PAS par des symboles (comme ~~). Saute-les simplement.\nINCLUS toutes les fautes d'orthographe, de grammaire ou de syntaxe présentes dans l'original : NE CORRIGE RIEN.\nRends UNIQUEMENT la transcription, sans aucune phrase d'introduction ni de conclusion.`;
+    : `Transcris fidèlement ce texte ${getPoExamDisplayName(level)}.\nCONSIGNE DE FILTRAGE : Ne transcris QUE l'écriture manuscrite rédigée par l'étudiant. Ignore absolument tout le texte imprimé en caractères d'imprimerie (police machine), y compris s'il est dans une langue autre que le français (par exemple, des en-têtes pré-imprimés en vietnamien comme "Họ và tên", "SBD", des consignes d'examen, des numéros de pages, ou la marque du papier comme "Clairefontaine" ou "Seyes").\nCONSIGNE CRITIQUE : Ignore totalement les passages raturés, barrés ou gribouillés. Ne les remplace PAS par des symboles (comme ~~). Saute-les simplement.\nINCLUS toutes les fautes d'orthographe, de grammaire ou de syntaxe présentes dans l'original : NE CORRIGE RIEN.\nRends UNIQUEMENT la transcription, sans aucune phrase d'introduction ni de conclusion.`;
 
   // Normalisation du mimeType audio pour Google Gemini
   let effectiveMimeType = mimeType;
@@ -687,9 +687,10 @@ export async function generateB2Questions(
   subject: string,
   part1Transcription: string,
   apiKeys?: KeyConfig,
-  onKeySelected?: (info: { key: string, isCustom: boolean }) => void
+  onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
+  level: string = 'B2'
 ): Promise<string> {
-  const prompt = buildGenerateQuestionsPrompt(subject, part1Transcription);
+  const prompt = buildGenerateQuestionsPrompt(subject, part1Transcription, level);
   return runWithGeminiModelFallback('gemini-4-hydrogen', async (activeModel, apiKey) => {
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({

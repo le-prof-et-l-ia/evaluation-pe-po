@@ -1,6 +1,6 @@
 import { formatScore } from '@/lib/scoreUtils';
 import { EvaluationData } from '@/components/EvaluationResultView';
-import { getCriteriaConfig } from '@/lib/promptUtils';
+import { getCriteriaConfig, getExamDisplayName, getMaxGlobalScore, isDalfC1Level } from '@/lib/promptUtils';
 import { DEFAULT_TRANSLATION_CRITERIA } from '@/lib/traductionEngine';
 import { getCompositionCriteria, getCompositionTypeLabel } from '@/lib/compositionEngine';
 import puppeteer from 'puppeteer';
@@ -39,7 +39,7 @@ function getScoreColor(score: number, maxScore: number = 5): string {
 }
 
 function getScoreLabel(score: number, level: string, maxScore: number = 5): string {
-  const displayLevel = level;
+  const displayLevel = isDalfC1Level(level) ? 'C1' : level;
   const ratio = maxScore > 0 ? score / maxScore : 0;
   if (ratio >= 0.9) return `${displayLevel}+ (Maîtrise complète)`;
   if (ratio >= 0.7) return `${displayLevel} (Très bon contrôle)`;
@@ -130,19 +130,20 @@ function highlightErrorsInTranscription(transcription: string, errorsTable: any[
   return result;
 }
 
-function buildHtml(data: EvaluationData, level: string): string {
+export function buildHtml(data: EvaluationData, level: string): string {
   const isDictee = data?.examType === 'dictee';
   const isTraduction = data?.examType === 'traduction';
   const isGrammaire = data?.examType === 'grammaire';
   const isComposition = data?.examType === 'composition';
   const isCustom = isDictee || isTraduction || isGrammaire || isComposition;
 
-  const maxGlobal = Number(data?.maxScore) || (isComposition ? 20 : isCustom ? 10 : 25);
+  const maxGlobal = Number(data?.maxScore) || (isComposition ? 20 : isCustom ? 10 : getMaxGlobalScore(level));
   const globalScore = Number(data?.globalScore) || 0;
   const globalThreshold = maxGlobal / 2;
   const globalColor = globalScore >= globalThreshold ? '#059669' : '#d97706';
 
   const compositionLabel = getCompositionTypeLabel((data as any)?.compositionType || 'essai');
+  const examLabel = getExamDisplayName(level);
 
   const examMainTitle = isDictee ? 'Évaluation de la Dictée' :
                         isTraduction ? 'Évaluation de la Traduction' :
@@ -150,15 +151,15 @@ function buildHtml(data: EvaluationData, level: string): string {
                         isComposition ? `Évaluation de la Composition — ${compositionLabel}` :
                         'Évaluation de votre production écrite';
 
-  const examSubtitle = isDictee ? `Épreuve de dictée — Barème sur ${maxGlobal} points` :
-                       isTraduction ? `Épreuve de traduction — Barème sur ${maxGlobal} points` :
-                       isGrammaire ? `Exercices de grammaire — Barème sur ${maxGlobal} points` :
+  const examSubtitle = isDictee ? `Épreuve de dictée — Barème sur ${formatScore(maxGlobal)} points` :
+                       isTraduction ? `Épreuve de traduction — Barème sur ${formatScore(maxGlobal)} points` :
+                       isGrammaire ? `Exercices de grammaire — Barème sur ${formatScore(maxGlobal)} points` :
                        isComposition ? (
                          (data as any)?.disableStandardGrid 
-                           ? `Épreuve de composition (Barème libre enseignant) — ${maxGlobal} points`
-                           : `Épreuve de composition (${compositionLabel}) — Barème sur ${maxGlobal} points`
+                           ? `Épreuve de composition (Barème libre enseignant) — ${formatScore(maxGlobal)} points`
+                           : `Épreuve de composition (${compositionLabel}) — Barème sur ${formatScore(maxGlobal)} points`
                        ) :
-                       `Certification Assistée par IA — Niveau ${level}`;
+                       `Certification Assistée par IA — ${examLabel}`;
 
   const configList = isTraduction ? DEFAULT_TRANSLATION_CRITERIA :
                      isComposition ? (
@@ -244,7 +245,7 @@ function buildHtml(data: EvaluationData, level: string): string {
     </div>
     <div style="text-align:center; background:linear-gradient(135deg, ${globalColor} 0%, ${globalColor}dd 100%); padding:20px 30px; border-radius:24px; box-shadow: 0 10px 15px -3px ${globalColor}33; color:white;">
       <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:2px; opacity:0.9; margin-bottom:4px;">Score Global</div>
-      <div style="font-size:46px; font-weight:900; line-height:1;">${formatScore(globalScore)}<span style="font-size:22px; opacity:0.6;">/${maxGlobal}</span></div>
+      <div style="font-size:46px; font-weight:900; line-height:1;">${formatScore(globalScore)}<span style="font-size:22px; opacity:0.6;">/${formatScore(maxGlobal)}</span></div>
     </div>
   </div>
 
@@ -338,7 +339,7 @@ function buildHtml(data: EvaluationData, level: string): string {
   <!-- CRITÈRES (POUR TRADUCTION, COMPOSITION ET DELF) -->
   ${!isDictee && !isGrammaire ? `
   <div style="margin-bottom:28px;">
-    <h2 style="font-size:16px; font-weight:700; color:#1e293b; margin-bottom:14px;">📊 ${isTraduction ? "Critères d'évaluation de la Traduction" : isComposition ? `Critères d'évaluation — ${compositionLabel}` : `Performance — Grille DELF ${level}`}</h2>
+    <h2 style="font-size:16px; font-weight:700; color:#1e293b; margin-bottom:14px;">📊 ${isTraduction ? "Critères d'évaluation de la Traduction" : isComposition ? `Critères d'évaluation — ${compositionLabel}` : `Performance — Grille ${examLabel}`}</h2>
     ${criteriaRows}
   </div>` : ''}
 

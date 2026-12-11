@@ -234,6 +234,7 @@ export default function ClassManager() {
   const avgGlobalScore = classHistory.length > 0 ? (classHistory.reduce((acc, h) => acc + h.globalScore, 0) / classHistory.length).toFixed(1) : 0;
   const B2Count = classHistory.filter(h => h.level === "B2").length;
   const B1Count = classHistory.filter(h => h.level === "B1").length;
+  const C1Count = classHistory.filter(h => h.level === "C1" || h.level === "C1_SYNTHESE" || h.level === "C1_ESSAI").length;
 
   return (
     <div className="flex flex-col h-full bg-slate-50 relative">
@@ -406,11 +407,11 @@ export default function ClassManager() {
                  </div>
 
                  {/* Stats Dashboard */}
-                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div className="bg-white p-6 justify-between flex rounded-3xl border border-slate-200 shadow-sm">
                        <div>
                          <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Moyenne Globale</p>
-                         <h3 className="text-4xl font-black text-slate-800 mt-2">{formatScore(avgGlobalScore)}/25</h3>
+                         <h3 className="text-4xl font-black text-slate-800 mt-2">{formatScore(avgGlobalScore)}</h3>
                        </div>
                        <div className="bg-indigo-50 w-12 h-12 rounded-2xl flex items-center justify-center"><BarChart2 className="w-6 h-6 text-indigo-500" /></div>
                     </div>
@@ -427,6 +428,13 @@ export default function ClassManager() {
                          <h3 className="text-4xl font-black text-slate-800 mt-2">{B1Count}</h3>
                        </div>
                        <div className="bg-amber-50 w-12 h-12 rounded-2xl flex items-center justify-center"><Check className="w-6 h-6 text-amber-500" /></div>
+                    </div>
+                    <div className="bg-white p-6 justify-between flex rounded-3xl border border-slate-200 shadow-sm">
+                       <div>
+                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Évaluations C1</p>
+                         <h3 className="text-4xl font-black text-slate-800 mt-2">{C1Count}</h3>
+                       </div>
+                       <div className="bg-violet-50 w-12 h-12 rounded-2xl flex items-center justify-center"><Check className="w-6 h-6 text-violet-500" /></div>
                     </div>
                  </div>
 

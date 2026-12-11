@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { sanitizeFilename, timestampSlug, uniqueFilePath } from '@/lib/pathSafety';
+import { getExamDisplayName } from '@/lib/promptUtils';
 
 export async function POST(req: Request) {
   try {
@@ -35,7 +36,8 @@ export async function POST(req: Request) {
     // Repli : DATE ET HEURE de l'évaluation. L'ancien nom fixe faisait que
     // deux copies sans nom d'apprenant s'écrasaient systématiquement.
     if (!baseName || baseName === '_') {
-      baseName = sanitizeFilename(`Bilan_DELF_${level}_${timestampSlug()}`);
+      const safeExamSlug = getExamDisplayName(level).replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_|_$/g, '');
+      baseName = sanitizeFilename(`Bilan_${safeExamSlug}_${timestampSlug()}`);
     }
 
     let fileName = `${baseName}.pdf`;

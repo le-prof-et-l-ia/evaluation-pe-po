@@ -368,7 +368,7 @@ const interpretation: EpreuveRegistre = {
 // ─── DELF (fonctions existantes) ─────────────────────────────────────────────
 
 const delfPE: EpreuveRegistre = {
-  id: 'delf', section: 'pe', libelle: 'DELF (production écrite)',
+  id: 'delf', section: 'pe', libelle: 'DELF / DALF (production écrite)',
   evaluationExterne: true, doubleEvaluation: true, tailleSousLot: 5,
   verifierConfig: ctx => erreurSi(!ctx.delfPE, 'Réglages DELF manquants.'),
   consignesCorrection: () => '',
@@ -381,7 +381,7 @@ const delfPE: EpreuveRegistre = {
 };
 
 const delfPO: EpreuveRegistre = {
-  id: 'delf', section: 'po', libelle: 'DELF (production orale)',
+  id: 'delf', section: 'po', libelle: 'DELF / DALF (production orale)',
   evaluationExterne: true, doubleEvaluation: true, tailleSousLot: 5,
   verifierConfig: ctx => erreurSi(!ctx.delfPO, 'Réglages DELF manquants.'),
   consignesCorrection: () => '',
@@ -404,10 +404,10 @@ export const REGISTRE_EPREUVES: EpreuveRegistre[] = [delfPE, dictee, grammaire, 
 
 /**
  * Entrée du registre pour un type d'épreuve tel que les pages le nomment
- * ('delf_b1', 'delf_b2', 'delf', 'dictee', 'traduction', 'grammaire', 'composition', 'interpretation').
+ * ('delf_b1', 'delf_b2', 'dalf_c1', 'delf', 'dictee', 'traduction', 'grammaire', 'composition', 'interpretation').
  */
 export function obtenirEpreuve(section: SectionEpreuve, examType?: string | null): EpreuveRegistre | undefined {
-  const id = !examType || examType.startsWith('delf') ? 'delf' : examType;
+  const id = !examType || examType.startsWith('delf') || examType.startsWith('dalf') ? 'delf' : examType;
   return REGISTRE_EPREUVES.find(e => e.section === section && e.id === id);
 }
 
@@ -422,7 +422,7 @@ export function doubleEvaluationDisponible(section: SectionEpreuve, examType?: s
 }
 
 export function estDelf(examType?: string | null): boolean {
-  return !examType || examType.startsWith('delf');
+  return !examType || examType.startsWith('delf') || examType.startsWith('dalf');
 }
 
 /** Valide la transcription avant de calculer la note dans le parcours par copier-coller. */

@@ -41,7 +41,7 @@ export interface EvaluationData {
     pauseCount?: number;
     clarityScore?: number;
   };
-  examType?: 'delf' | 'interpretation';
+  examType?: 'delf' | 'dalf_c1' | 'interpretation';
   maxScore?: number;
   sourceSpeech?: string;
   mode?: 'consecutive' | 'simultaneous';

@@ -3,7 +3,7 @@ import { generateB2Questions } from '@/lib/po/geminiService';
 
 export async function POST(req: Request) {
   try {
-    const { subject, transcription, apiKeys } = await req.json();
+    const { subject, transcription, apiKeys, level } = await req.json();
 
     if (!subject || !transcription) {
       return NextResponse.json({ error: 'Sujet ou transcription manquante.' }, { status: 400 });
@@ -17,7 +17,9 @@ export async function POST(req: Request) {
     const questionsJsonText = await generateB2Questions(
       subject,
       transcription,
-      geminiApiKeys
+      geminiApiKeys,
+      undefined,
+      level || 'B2'
     );
 
     let parsedQuestions;

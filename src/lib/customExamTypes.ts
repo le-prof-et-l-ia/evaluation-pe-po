@@ -3,7 +3,7 @@
  * Couvre : Dictée, Traduction, Exercices de grammaire, Interprétation et DELF.
  */
 
-export type ExamType = 'delf_b1' | 'delf_b2' | 'traduction' | 'dictee' | 'grammaire' | 'interpretation' | 'composition';
+export type ExamType = 'delf_b1' | 'delf_b2' | 'dalf_c1' | 'traduction' | 'dictee' | 'grammaire' | 'interpretation' | 'composition';
 
 export interface DictationPenaltyConfig {
   grammar: number;             // ex: 1 pt par faute de grammaire/accord

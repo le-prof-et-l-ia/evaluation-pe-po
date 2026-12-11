@@ -7,10 +7,39 @@ import { countWords } from './geminiService';
 export { formatScore } from './scoreUtils';
 
 export const DELF_CRITERIA = ['realisation', 'coherence', 'sociolinguistique', 'lexique', 'morphosyntaxe'] as const;
+export const DALF_C1_SYNTHESE_CRITERIA = ['longueur', 'objectivite', 'realisation', 'coherence', 'lexique', 'morphosyntaxe'] as const;
+export const DALF_C1_ESSAI_CRITERIA = ['realisation', 'coherence', 'sociolinguistique', 'lexique', 'morphosyntaxe'] as const;
 
 export type DelfCriterionKey = typeof DELF_CRITERIA[number];
 
-export function getCriteriaKeys(_level?: string | null): readonly string[] {
+export function isDalfC1Level(level?: string | null): boolean {
+  return level === 'C1' || level === 'C1_SYNTHESE' || level === 'C1_ESSAI';
+}
+
+export function isC1Synthese(level?: string | null): boolean {
+  return level === 'C1_SYNTHESE';
+}
+
+export function isC1Essai(level?: string | null): boolean {
+  return level === 'C1_ESSAI' || level === 'C1';
+}
+
+export function getExamDisplayName(level?: string | null): string {
+  if (level === 'C1_SYNTHESE') return 'DALF C1 — Synthèse';
+  if (level === 'C1_ESSAI') return 'DALF C1 — Essai';
+  if (level === 'C1') return 'DALF C1';
+  if (level === 'B1') return 'DELF B1';
+  return `DELF ${level || 'B2'}`;
+}
+
+export function getMaxGlobalScore(level?: string | null): number {
+  if (isC1Synthese(level) || isC1Essai(level)) return 12.5;
+  return 25;
+}
+
+export function getCriteriaKeys(level?: string | null): readonly string[] {
+  if (isC1Synthese(level)) return DALF_C1_SYNTHESE_CRITERIA;
+  if (isC1Essai(level)) return DALF_C1_ESSAI_CRITERIA;
   return DELF_CRITERIA;
 }
 
@@ -20,19 +49,78 @@ export interface CriterionConfig {
   domain?: string;
   domainMax?: number;
   maxScore: number;
+  allowedScores?: number[];
   description?: string;
 }
 
 export const DELF_CONFIG: CriterionConfig[] = [
-  { key: 'realisation', label: 'Respect de la consigne et réalisation', maxScore: 5 },
-  { key: 'coherence', label: 'Cohérence et cohésion', maxScore: 5 },
-  { key: 'sociolinguistique', label: 'Adéquation sociolinguistique', maxScore: 5 },
-  { key: 'lexique', label: 'Lexique / Vocabulaire', maxScore: 5 },
-  { key: 'morphosyntaxe', label: 'Morphosyntaxe / Grammaire', maxScore: 5 }
+  { key: 'realisation', label: 'Respect de la consigne et réalisation', maxScore: 5, allowedScores: [0, 1, 3, 5] },
+  { key: 'coherence', label: 'Cohérence et cohésion', maxScore: 5, allowedScores: [0, 1, 3, 5] },
+  { key: 'sociolinguistique', label: 'Adéquation sociolinguistique', maxScore: 5, allowedScores: [0, 1, 3, 5] },
+  { key: 'lexique', label: 'Lexique / Vocabulaire', maxScore: 5, allowedScores: [0, 1, 3, 5] },
+  { key: 'morphosyntaxe', label: 'Morphosyntaxe / Grammaire', maxScore: 5, allowedScores: [0, 1, 3, 5] }
 ];
 
-export function getCriteriaConfig(_level?: string | null): CriterionConfig[] {
+export const DALF_C1_SYNTHESE_CONFIG: CriterionConfig[] = [
+  { key: 'longueur', label: 'Respect de la consigne de longueur', domain: 'Compétence pragmatique', maxScore: 0.5, allowedScores: [0, 0.5] },
+  { key: 'objectivite', label: "Respect de la règle d'objectivité", domain: 'Compétence pragmatique', maxScore: 1.5, allowedScores: [0, 0.5, 1, 1.5] },
+  { key: 'realisation', label: 'Réalisation de la tâche : synthèse', domain: 'Compétence pragmatique', maxScore: 2.5, allowedScores: [0, 1, 1.5, 2.5] },
+  { key: 'coherence', label: 'Cohérence et cohésion', domain: 'Compétence pragmatique', maxScore: 2.5, allowedScores: [0, 1, 1.5, 2.5] },
+  { key: 'lexique', label: 'Lexique', domain: 'Compétence linguistique', maxScore: 3, allowedScores: [0, 1, 2, 3] },
+  { key: 'morphosyntaxe', label: 'Morphosyntaxe', domain: 'Compétence linguistique', maxScore: 2.5, allowedScores: [0, 1, 1.5, 2.5] },
+];
+
+export const DALF_C1_ESSAI_CONFIG: CriterionConfig[] = [
+  { key: 'realisation', label: 'Réalisation de la tâche : essai', domain: 'Compétence pragmatique', maxScore: 2.5, allowedScores: [0, 0.5, 1.5, 2.5] },
+  { key: 'coherence', label: 'Cohérence et cohésion', domain: 'Compétence pragmatique', maxScore: 2.5, allowedScores: [0, 0.5, 1.5, 2.5] },
+  { key: 'sociolinguistique', label: 'Adéquation sociolinguistique', domain: 'Compétence sociolinguistique', maxScore: 2.5, allowedScores: [0, 0.5, 1.5, 2.5] },
+  { key: 'lexique', label: 'Lexique', domain: 'Compétence linguistique', maxScore: 2.5, allowedScores: [0, 0.5, 1.5, 2.5] },
+  { key: 'morphosyntaxe', label: 'Morphosyntaxe', domain: 'Compétence linguistique', maxScore: 2.5, allowedScores: [0, 0.5, 1.5, 2.5] },
+];
+
+export function getCriteriaConfig(level?: string | null): CriterionConfig[] {
+  if (isC1Synthese(level)) return DALF_C1_SYNTHESE_CONFIG;
+  if (isC1Essai(level)) return DALF_C1_ESSAI_CONFIG;
   return DELF_CONFIG;
+}
+
+export function getAllowedDelfScores(level: string | undefined | null, criterionKey: string): number[] {
+  const cfg = getCriteriaConfig(level).find(c => c.key === criterionKey);
+  if (cfg?.allowedScores && cfg.allowedScores.length > 0) return cfg.allowedScores;
+  return [0, 1, 3, 5];
+}
+
+export function roundToOfficialScore(val: number, level: string | undefined | null, criterionKey: string): number {
+  const allowed = getAllowedDelfScores(level, criterionKey);
+  let closest = allowed[0];
+  let smallestGap = Math.abs(val - allowed[0]);
+  for (const candidate of allowed.slice(1)) {
+    const gap = Math.abs(val - candidate);
+    if (gap <= smallestGap + 1e-9) {
+      smallestGap = gap;
+      closest = candidate;
+    }
+  }
+  return closest;
+}
+
+export function getScoreOptionsForCriterion(
+  level: string | undefined | null,
+  criterionKey: string,
+  gradingMode: 'detailed' | 'delf',
+  maxScoreOverride?: number
+): number[] {
+  const cfg = getCriteriaConfig(level).find(c => c.key === criterionKey);
+  const max = maxScoreOverride ?? cfg?.maxScore ?? 5;
+  if (gradingMode === 'delf' && cfg?.allowedScores) {
+    return [...cfg.allowedScores].sort((a, b) => b - a);
+  }
+  const opts: number[] = [];
+  const steps = Math.round(max * 2);
+  for (let s = steps; s >= 0; s--) {
+    opts.push(Math.round((s / 2) * 10) / 10);
+  }
+  return opts;
 }
 
 const EMOJI_SPAM_REGEX = /(?:[\u2700-\u27bf]|(?:\ud83c[\udde6-\uddff]){2}|[\ud800-\udbff][\udc00-\udfff]|[\u0023-\u0039]\ufe0f?\u20e3|[\u2194-\u21aa]|[\u231a-\u231b]|[\u23e9-\u23ec]|[\u23f0]|[\u23f3]|[\u25fd-\u25fe]|[\u2614-\u2615]|[\u2648-\u2653]|[\u267f]|[\u2693]|[\u26a1]|[\u26aa-\u26ab]|[\u26bd-\u26be]|[\u26c4-\u26c5]|[\u26ce]|[\u26d4]|[\u26ea]|[\u26f2-\u26f3]|[\u26f5]|[\u26fa]|[\u26fd]|[\u2702]|[\u2705]|[\u2708-\u270d]|[\u270f]|[\u2712]|[\u2714]|[\u2716]|[\u271d]|[\u2721]|[\u2728]|[\u2733-\u2734]|[\u2744]|[\u2747]|[\u274c]|[\u274e]|[\u2753-\u2755]|[\u2757]|[\u2763-\u2764]|[\u2795-\u2797]|[\u27a1]|[\u27b0]|[\u27bf]|[\u2934-\u2935]|[\u2b05-\u2b07]|[\u2b1b-\u2b1c]|[\u2b50]|[\u2b55]){3,}/g;
@@ -227,6 +315,173 @@ export function getPoliteFormInstruction(language: string): string {
   return "5. POLITE ADDRESS FORM : In all feedback sections addressed to the student (justifications and advices), use a polite, respectful, and encouraging tone suitable for pedagogical feedback.";
 }
 
+function buildCriteriaSchemaExample(level: string, valueType: string): string {
+  const keys = getCriteriaKeys(level);
+  return keys.map(k => `    "${k}": ${valueType}`).join(',\n');
+}
+
+function getOfficialScaleSummary(level: string): string {
+  if (isC1Synthese(level)) {
+    return `En mode officiel DALF C1 (Synthèse sur 12,5 points), seuls les paliers officiels suivants sont autorisés pour chaque critère :
+- "longueur" (max 0,5) : [0, 0.5]
+- "objectivite" (max 1,5) : [0, 0.5, 1, 1.5]
+- "realisation" (max 2,5) : [0, 1, 1.5, 2.5]
+- "coherence" (max 2,5) : [0, 1, 1.5, 2.5]
+- "lexique" (max 3) : [0, 1, 2, 3]
+- "morphosyntaxe" (max 2,5) : [0, 1, 1.5, 2.5]`;
+  }
+  if (isC1Essai(level)) {
+    return `En mode officiel DALF C1 (Essai sur 12,5 points), seuls les paliers officiels [0, 0.5, 1.5, 2.5] sont autorisés pour chacun des 5 critères ("realisation", "coherence", "sociolinguistique", "lexique", "morphosyntaxe").`;
+  }
+  return `En mode officiel DELF, seules les notes 0, 1, 3 et 5 sont autorisées pour chaque critère. Tu ne dois attribuer AUCUNE autre note intermédiaire (comme 2 ou 4) ni demi-point.`;
+}
+
+function buildDalfC1GridAndPrinciples(level: string, gradingMode: 'detailed' | 'delf'): string {
+  if (isC1Synthese(level)) {
+    return `═══════════════════════════════════════════
+📋 GRILLE DE PERFORMANCE OFFICIELLE DALF C1 — PRODUCTION ÉCRITE (SYNTHÈSE / 12,5 POINTS)
+═══════════════════════════════════════════
+
+${gradingMode === 'delf' ? getOfficialScaleSummary(level) : 'En mode détaillé, les notes peuvent être attribuées par paliers de 0.5 point dans la limite du maximum de chaque critère (total /12,5).'}
+
+▸ RESPECT DE LA CONSIGNE DE LONGUEUR (longueur — /0,5) [Compétence pragmatique] :
+  0,5 = Le nombre de mots de la synthèse est compris entre 200 et 240.
+  0   = Le nombre de mots de la synthèse est inférieur à 200 ou supérieur à 240.
+  ⚠️ UTILISE IMPÉRATIVEMENT le décompte fourni sous [INFO] Nombre de mots réel pour trancher objectivement ce critère.
+
+▸ RESPECT DE LA RÈGLE D'OBJECTIVITÉ (objectivite — /1,5) [Compétence pragmatique] :
+  1,5 = (C1+) : La règle d'objectivité est pleinement respectée.
+  1   = (C1)  : La règle d'objectivité est respectée, malgré la présence éventuelle d'un élément étranger ou d'une altération mineure des textes.
+  0,5 = (En dessous du niveau ciblé) : La règle d'objectivité n'est pas respectée : la synthèse contient de nombreux éléments étrangers et / ou des altérations des informations des textes.
+  0   = Non répondu ou production insuffisante.
+  ⚠️ RAPPEL SYNTHÈSE : Aucune opinion personnelle (« je pense que », « à mon avis »), aucun exemple personnel extérieur au dossier et aucune extrapolation ne doivent apparaître dans une synthèse.
+
+▸ RÉALISATION DE LA TÂCHE : SYNTHÈSE (realisation — /2,5) [Compétence pragmatique] :
+  2,5 = (C1+) : Peut introduire avec clarté et précision le thème commun des textes. Restitue avec concision et efficacité l'ensemble des informations clés des textes.
+  1,5 = (C1)  : Peut identifier le thème commun des textes malgré un manque de clarté. Restitue la majorité des informations clés des textes malgré quelques omissions ponctuelles et / ou un léger déséquilibre au niveau de l'exploitation des textes.
+  1   = (En dessous du niveau ciblé) : Peut introduire sa synthèse mais omet d'expliciter le thème commun aux textes ou identifie un thème erroné. Restitue quelques informations clés des textes et / ou omet de relever les informations de l'un des textes.
+  0   = Non répondu ou production insuffisante.
+
+▸ COHÉRENCE ET COHÉSION (coherence — /2,5) [Compétence pragmatique] :
+  2,5 = (C1+) : Organise les informations sous forme d'un plan personnel bien structuré et fluide qui croise efficacement les informations des textes. La ponctuation et la mise en paragraphes sont logiques et facilitantes.
+  1,5 = (C1)  : Organise les informations sous forme d'un plan personnel structuré qui peut cependant manquer de fluidité. La ponctuation et la mise en paragraphes sont logiques et globalement facilitantes mais des maladresses ponctuelles peuvent subsister.
+  1   = (En dessous du niveau ciblé) : Présente les informations sous forme de résumés juxtaposés sans les organiser selon un plan personnel. La ponctuation et la mise en paragraphes ne sont pas systématiquement logiques et facilitantes.
+  0   = Aucune organisation perceptible / production insuffisante.
+  ⚠️ CONNECTEURS ÉLABORÉS C1 (LISTE NÉGATIVE) : Les mots de liaison basiques de niveau A2/B1 (« tout d'abord », « ensuite », « enfin », « par exemple », « mais », « parce que ») ne constituent PAS des connecteurs élaborés de niveau C1. Pour atteindre 2,5/2,5 (ou 1,5/2,5), la synthèse doit mobiliser des connecteurs logiques nuancés et objectifs (ex: « force est de constater », « nonobstant », « d'autant plus que », « en revanche », « par conséquent », « quant à », « il n'en demeure pas moins que »).
+
+▸ LEXIQUE (lexique — /3) [Compétence linguistique] :
+  3   = (C1+) : Possède un vaste répertoire lexical lui permettant de reformuler avec souplesse les informations du dossier. L'orthographe lexicale est exacte ; les éventuelles erreurs sont rares et peu apparentes.
+  2   = (C1)  : Possède un vaste répertoire lexical lui permettant de reformuler les informations du dossier, mais quelques répétitions ainsi que des erreurs ponctuelles d'étendue et / ou de maîtrise persistent. L'orthographe lexicale est globalement exacte malgré quelques erreurs non systématiques.
+  1   = (En dessous du niveau ciblé) : Utilise correctement une gamme étendue de vocabulaire courant mais les répétitions et les erreurs d'étendue et / ou de maîtrise sont fréquentes sur le lexique conceptuel. Les erreurs d'orthographe lexicale sont nombreuses et / ou relèvent d'un niveau inférieur au niveau ciblé.
+  0   = Non répondu ou production insuffisante.
+  ⚠️ FRONTIÈRE ÉTANCHE : Les erreurs d'accord, de prépositions, de déterminants ou de conjugaison relèvent de la MORPHOSYNTAXE, jamais du Lexique.
+  ⚠️ RÈGLE SUR L'ANGLICISME / CODE-SWITCHING : En cas de recours RÉCURRENT à une langue étrangère (≥ 2 occurrences distinctes non intégrées), la note de Lexique est plafonnée au palier inférieur (1/3 au maximum). ATTENTION : Un mot étranger ou anglicisme isolé unique est une maladresse lexicale ordinaire à sanctionner ponctuellement, mais NE DÉCLENCHE PAS de plafonnement automatique.
+
+▸ MORPHOSYNTAXE (morphosyntaxe — /2,5) [Compétence linguistique] :
+  2,5 = (C1+) : Maintient un haut degré de correction grammaticale sur l'ensemble de la production. Fait preuve d'une grande souplesse dans l'élaboration de ses phrases en utilisant des structures variées.
+  1,5 = (C1)  : Fait preuve d'un haut degré de correction grammaticale malgré quelques erreurs ponctuelles. Fait preuve de souplesse au niveau de l'élaboration de ses phrases, mais certaines structures complexes peuvent encore être répétitives ou maladroites.
+  1   = (En dessous du niveau ciblé) : A un bon contrôle grammatical des structures syntaxiques complexes les plus fréquentes, mais manque de souplesse. Les maladresses et / ou répétitions sont récurrentes, notamment lorsqu'il s'agit d'exprimer une idée complexe.
+  0   = Non répondu ou production insuffisante.
+  ⚠️ EXIGENCE C1 : Tu DOIS valoriser l'utilisation correcte et pertinente du futur, des temps du conditionnel (présent/passé), du subjonctif, de la nominalisation et des subordonnées complexes.
+
+═══════════════════════════════════════════
+⚠️ ANOMALIES OFFICIELLES DALF C1 — SYNTHÈSE (OBLIGATOIRES)
+═══════════════════════════════════════════
+Vérifie systématiquement si la copie présente l'une des 7 anomalies officielles suivantes :
+1. Hors-sujet thématique : le candidat ne peut pas être identifié « C1+ » pour « réalisation » (max 1,5/2,5) et « lexique » (max 2/3).
+2. Hors-sujet discursif (ex: essai argumenté ou résumé linéaire au lieu d'une synthèse objective) : le candidat ne peut être identifié ni « C1 » ni « C1+ » pour « réalisation » (max 1/2,5) et « coherence » (max 1/2,5).
+3. Hors-sujet complet (thématique et discursif) : attribuer 0 à « objectivite », « realisation » et « coherence ». Le candidat ne peut être identifié ni « C1 » ni « C1+ » pour « lexique » (max 1/3) et « morphosyntaxe » (max 1/2,5).
+4. Copie blanche : attribuer 0 à l'ensemble des critères de cet exercice.
+5. Manque de matière évaluable : si le candidat produit moins de 50 % du nombre de mots attendus (soit 99 mots ou moins), attribuer 0 à l'ensemble des critères de cet exercice.
+6. Recopiage : si le candidat reprend, sans les remanier, des passages entiers des documents (plus des ¾ du texte final), attribuer 0 aux critères « lexique » et « morphosyntaxe ».
+7. Longueur excessive : si le candidat produit 300 mots ou plus, il ne peut être identifié ni « C1 » ni « C1+ » pour « réalisation » (max 1/2,5 ; et longueur = 0/0,5).
+
+═══════════════════════════════════════════
+⚖️ PRINCIPES DE NOTATION DALF C1 — SYNTHÈSE
+═══════════════════════════════════════════
+1. CALIBRATION STRICTE C1 / C1+ : Réserve les notes C1+ (2,5/2,5 et 3/3) aux productions véritablement fluides, concises, objectives, qui croisent efficacement les documents dans un plan personnel et reformulent avec souplesse. Il est FORMELLEMENT INTERDIT d'attribuer le palier maximal C1+ à un critère dont la justification relève des réserves substantielles (juxtaposition résumée, manque de fluidité, erreurs lexicales ou syntaxiques récurrentes).
+2. ALERTE LAXISME MORPHOSYNTAXIQUE (CRITIQUE) : Les modèles IA ont une tendance avérée à surnoter la morphosyntaxe (+0.64 à +1.4 pt par rapport aux examinateurs humains). Vérifie rigoureusement accords, conjugaisons, modes, rections et prépositions.
+   ⚠️ RÈGLE STRICTE SUR LES STRUCTURES DE BASE : Le palier C1 (1,5/2,5) suppose impérativement que les structures simples et de base (accords déterminant-nom, accords sujet-verbe, conjugaisons régulières, prépositions courantes) sont bien maîtrisées. Si la copie comporte des erreurs récurrentes sur les structures élémentaires, la note de morphosyntaxe NE DOIT PAS DÉPASSER 1/2,5, même si des structures complexes isolées sont réussies.
+   ⚠️ INTERDICTION DES FORMULES D'OUVERTURE CONTRADICTOIRES : Si la note attribuée est 1/2,5 en raison d'erreurs récurrentes sur les bases, il est FORMELLEMENT INTERDIT d'ouvrir la justification par « Les structures de base sont globalement maîtrisées ». Rédige un constat direct et cohérent avec la note.
+3. INTERDICTION DE CONTRADICTION NOTE/JUSTIFICATION : La note de chaque critère doit correspondre exactement au descripteur cité.
+4. VÉRACITÉ DES CITATIONS & ÉTAYAGE OBLIGATOIRE (CRITIQUE) :
+   - Chaque justification DOIT comporter 1 à 2 citations textuelles littérales entre guillemets « ... » extraites de la copie.
+   - INTERDICTION DES EXEMPLES HYPOTHÉTIQUES OU ABSENTS : Il est formellement interdit d'inventer des contre-exemples négatifs ou de citer des mots absents de la copie.
+   - INTERDICTION DE LA NORMALISATION SILENCIEUSE : Recopie LITTÉRALEMENT et CARACTÈRE PAR CARACTÈRE les segments cités (dans les justifications et dans 'original' de errorsTable), en préservant EXACTEMENT les fautes d'origine. Signalement exhaustif dans errorsTable pour la pédagogie, mais la note reflète le NIVEAU DE COMPÉTENCE global.
+5. COHÉRENCE INTERNE : Le total sur 12,5 est la somme exacte des 6 critères. En cas d'anomalie éliminatoire (≤ 99 mots, copie blanche), tous les critères valent 0.
+6. VALORISATION DE LA PRISE DE RISQUE & LUTTE CONTRE LA TENDANCE CENTRALE : Un candidat qui tente des structures complexes et des reformulations élaborées avec quelques erreurs ponctuelles doit être mieux noté qu'un candidat qui se cantonne à des phrases simples ou trop proches des textes sources. Couvre toute l'étendue du barème sans biais central (« ni trop gentil, ni trop sévère »).
+7. PÉDAGOGIE DES CONSEILS (ADVICES) — MÉTHODES CONCRÈTES : Donne des méthodes actionnables : repérage du thème commun et confrontation des idées dans un tableau avant rédaction, neutralisation des marqueurs subjectifs, reformulation par nominalisation/synonymie et apprentissage par collocations, règle de remplacement par un verbe du 3ᵉ groupe (« prendre / pris ») pour trancher -er/-é, relecture ciblée en 3 passes (1. Accords, 2. Verbes/modes/temps, 3. Prépositions et rections), classement des connecteurs par rôle logique, et contrôle du calibrage 200–240 mots.`;
+  }
+
+  return `═══════════════════════════════════════════
+📋 GRILLE DE PERFORMANCE OFFICIELLE DALF C1 — PRODUCTION ÉCRITE (ESSAI / 12,5 POINTS)
+═══════════════════════════════════════════
+
+${gradingMode === 'delf' ? getOfficialScaleSummary(level) : 'En mode détaillé, les notes peuvent être attribuées par paliers de 0.5 point dans la limite du maximum de chaque critère (2,5 par critère, total /12,5).'}
+
+▸ RÉALISATION DE LA TÂCHE : ESSAI (realisation — /2,5) [Compétence pragmatique] :
+  2,5 = (C1+) : Peut produire une argumentation claire et fluide, étayée par des arguments développés et des exemples concrets. Peut présenter clairement son point de vue et se montrer convaincant.
+  1,5 = (C1)  : Peut produire une argumentation claire en rapport avec la tâche mais qui peut manquer ponctuellement de développement et / ou d'exemples concrets. Peut présenter clairement son point de vue.
+  0,5 = (En dessous du niveau ciblé) : Peut écrire un texte globalement en rapport avec la tâche, mais les arguments sont peu développés, confus ou manquent d'exemples. Le point de vue est peu ou mal exprimé.
+  0   = Non répondu ou production insuffisante.
+
+▸ COHÉRENCE ET COHÉSION (coherence — /2,5) [Compétence pragmatique] :
+  2,5 = (C1+) : Produit un texte clair, précis, fluide et bien structuré, en utilisant avec souplesse une grande variété d'articulateurs qui renforcent l'argumentation. La ponctuation et la mise en paragraphes sont logiques et facilitantes sur l'ensemble de la production.
+  1,5 = (C1)  : Produit un texte bien organisé et cohérent en utilisant une grande variété d'articulateurs qui renforcent l'argumentation, malgré quelques erreurs ponctuelles et non systématiques. La ponctuation et la mise en paragraphes sont logiques et facilitantes mais des maladresses ponctuelles peuvent subsister.
+  0,5 = (En dessous du niveau ciblé) : Produit un texte organisé, en utilisant quelques articulateurs, mais de légères ruptures de sens et / ou des maladresses au niveau du choix des connecteurs persistent. La ponctuation et la mise en paragraphes ne sont ni logiques ni facilitantes.
+  0   = Aucune organisation perceptible / production insuffisante.
+  ⚠️ CONNECTEURS ÉLABORÉS C1 (LISTE NÉGATIVE) : Les mots de liaison basiques de niveau A2/B1 (« tout d'abord », « ensuite », « enfin », « à mon avis », « par exemple », « mais », « parce que ») ne constituent PAS des connecteurs élaborés de niveau C1. Pour atteindre 2,5/2,5 (ou 1,5/2,5), la copie doit mobiliser des connecteurs logiques nuancés (ex: « force est de constater », « nonobstant », « d'autant plus que », « en revanche », « par conséquent », « quant à », « il n'en demeure pas moins que »).
+
+▸ ADÉQUATION SOCIOLINGUISTIQUE (sociolinguistique — /2,5) [Compétence sociolinguistique] :
+  2,5 = (C1+) : Peut ajuster son degré de formalisme pour s'adapter avec souplesse à la situation et / ou au destinataire et garder ce niveau sur l'ensemble de la production. Utilise de nombreuses stratégies de communication pour interpeler et / ou produire un effet sur le destinataire.
+  1,5 = (C1)  : Peut ajuster son degré de formalisme pour s'adapter à la situation et / ou au destinataire. Utilise quelques expressions pour impliquer le destinataire.
+  0,5 = (En dessous du niveau ciblé) : Peut adapter sa production à la situation et / ou au destinataire et au registre de la tâche, mais des maladresses ponctuelles persistent. Le destinataire n'est pas clairement identifié ni / ou pris en compte.
+  0   = Aucune conscience du registre / production insuffisante.
+  ⚠️ MODALISATEURS D'OPINION : L'expression du point de vue personnel (« je crois », « selon moi », « à mon avis ») est standard et légitime dans un essai argumenté DALF C1. Elle ne constitue en aucun cas une faute de registre.
+  ⚠️ CLOISONNEMENT STRICT & SANCTUARISATION SOCIOLINGUISTIQUE VS RÉALISATION : L'erreur de genre textuel ainsi que la faiblesse, la naïveté ou la banalité d'un argument relèvent exclusivement de la Réalisation ; l'Adéquation sociolinguistique évalue STRICTEMENT ET UNIQUEMENT le degré de formalisme, la prise en compte du destinataire (vouvoiement, courtoisie) et les stratégies de communication pour l'impliquer ou produire un effet. Dans la justification sociolinguistique, n'emploie JAMAIS de termes relatifs au format ou au genre textuel (ne parle pas de « format », de « genre » ou de « consigne »).
+
+▸ LEXIQUE (lexique — /2,5) [Compétence linguistique] :
+  2,5 = (C1+) : Possède un vaste répertoire lexical élaboré lui permettant de s'exprimer avec souplesse et précision. L'orthographe lexicale est exacte ; les éventuelles erreurs sont rares et peu apparentes.
+  1,5 = (C1)  : Possède un vaste répertoire lexical concret et abstrait, mais quelques répétitions ainsi que des erreurs ponctuelles d'étendue et / ou de maîtrise persistent. L'orthographe lexicale est globalement exacte malgré quelques erreurs non systématiques.
+  0,5 = (En dessous du niveau ciblé) : Utilise correctement une gamme étendue de vocabulaire courant mais les répétitions et les erreurs d'étendue et / ou de maîtrise sont fréquentes sur le lexique conceptuel. Les erreurs d'orthographe lexicale sont nombreuses et / ou relèvent d'un niveau inférieur au niveau ciblé.
+  0   = Non répondu ou production insuffisante.
+  ⚠️ FRONTIÈRE ÉTANCHE : Les erreurs d'accord, de prépositions, de déterminants ou de conjugaison relèvent de la MORPHOSYNTAXE, jamais du Lexique.
+  ⚠️ RÈGLE SUR L'ANGLICISME / CODE-SWITCHING : En cas de recours RÉCURRENT à une langue étrangère (≥ 2 occurrences distinctes non intégrées), la note de Lexique ne doit pas dépasser le palier inférieur (0,5/2,5). ATTENTION : Un mot d'anglais ou anglicisme isolé unique est une maladresse lexicale ordinaire à sanctionner ponctuellement, mais NE DÉCLENCHE PAS de plafonnement automatique.
+
+▸ MORPHOSYNTAXE (morphosyntaxe — /2,5) [Compétence linguistique] :
+  2,5 = (C1+) : Maintient un haut degré de correction grammaticale sur l'ensemble de la production. Fait preuve d'une grande souplesse dans l'élaboration de ses phrases en utilisant des structures variées.
+  1,5 = (C1)  : Fait preuve d'un haut degré de correction grammaticale malgré quelques erreurs ponctuelles. Fait preuve de souplesse au niveau de l'élaboration de ses phrases, mais certaines structures complexes peuvent encore être répétitives ou maladroites.
+  0,5 = (En dessous du niveau ciblé) : A un bon contrôle grammatical des structures syntaxiques complexes les plus fréquentes, mais manque de souplesse. Les maladresses et / ou répétitions sont récurrentes, notamment lorsqu'il s'agit d'exprimer une idée complexe.
+  0   = Contrôle grammatical insuffisant.
+  ⚠️ EXIGENCE C1 : Tu DOIS valoriser l'utilisation correcte et pertinente du futur, des temps du conditionnel (présent/passé), du subjonctif et des pronoms relatifs composés dans des phrases complexes variées.
+
+═══════════════════════════════════════════
+⚠️ ANOMALIES OFFICIELLES DALF C1 — ESSAI (OBLIGATOIRES)
+═══════════════════════════════════════════
+Vérifie systématiquement si la copie présente l'une des 5 anomalies officielles suivantes :
+1. Hors-sujet thématique : le candidat ne peut pas être identifié « C1+ » pour « réalisation » (max 1,5/2,5) et « lexique » (max 1,5/2,5).
+2. Hors-sujet discursif : le candidat ne peut être identifié ni « C1 » ni « C1+ » pour « réalisation » (max 0,5/2,5) et « coherence » (max 0,5/2,5).
+3. Hors-sujet complet (thématique et discursif) : attribuer 0 à « realisation », « coherence » et « sociolinguistique ». Le candidat ne peut être identifié ni « C1 » ni « C1+ » pour « lexique » (max 0,5/2,5) et « morphosyntaxe » (max 0,5/2,5).
+4. Copie blanche : attribuer 0 à l'ensemble des critères de cet exercice.
+5. Manque de matière évaluable : si le candidat produit moins de 50 % du nombre de mots attendus (soit 124 mots ou moins), attribuer 0 à l'ensemble des critères de cet exercice.
+
+═══════════════════════════════════════════
+⚖️ PRINCIPES DE NOTATION DALF C1 — ESSAI
+═══════════════════════════════════════════
+1. CALIBRATION STRICTE C1 / C1+ (1,5/2,5 vs 2,5/2,5) : Réserve les notes C1+ (2,5/2,5) aux essais dont l'argumentation est fluide, convaincante et étayée d'exemples concrets, avec une grande souplesse syntaxique et des stratégies rhétoriques efficaces pour interpeller le destinataire. Il est FORMELLEMENT INTERDIT d'attribuer 2,5/2,5 à une copie dont la justification relève que les propositions ou arguments sont peu développés, manquent d'exemples concrets ou manquent de souplesse (le palier réglementaire est alors 1,5/2,5). Un dépassement du nombre minimal de mots (~250 mots) n'est jamais pénalisé, mais ne suffit pas à justifier C1+.
+2. ALERTE LAXISME MORPHOSYNTAXIQUE (CRITIQUE) : Les modèles IA ont une tendance avérée à surnoter la morphosyntaxe (+0.64 à +1.4 pt par rapport aux examinateurs humains). Vérifie rigoureusement accords, conjugaisons, modes (subjonctif, conditionnel), pronoms relatifs composés et prépositions.
+   ⚠️ RÈGLE STRICTE SUR LES STRUCTURES DE BASE : Le palier C1 (1,5/2,5) suppose impérativement que les structures simples et de base (accords déterminant-nom, accords sujet-verbe, conjugaisons régulières, prépositions courantes) sont bien maîtrisées. Si la copie comporte des erreurs récurrentes sur les structures élémentaires, la note de morphosyntaxe NE DOIT PAS DÉPASSER 0,5/2,5, même si des subjonctifs ou phrases complexes isolés sont réussis.
+   ⚠️ INTERDICTION DES FORMULES D'OUVERTURE CONTRADICTOIRES : Si la note attribuée est 0,5/2,5 en raison d'erreurs récurrentes sur les bases, il est FORMELLEMENT INTERDIT d'ouvrir la justification par « Les structures de base sont globalement maîtrisées ». Rédige un constat direct et cohérent avec la note.
+3. INTERDICTION DE CONTRADICTION NOTE/JUSTIFICATION & ÉTAYAGE SOCIOLINGUISTIQUE : Les justifications doivent correspondre exactement aux descripteurs des notes attribuées. En Adéquation sociolinguistique, si tu attribues 1,5/2,5 ou 0,5/2,5, cite obligatoirement l'écart précis de registre, de ton ou de prise en compte du destinataire ; sans écart relevé, la note ne doit pas être dégradée.
+4. VÉRACITÉ DES CITATIONS & ÉTAYAGE OBLIGATOIRE (CRITIQUE) :
+   - Chaque justification DOIT comporter 1 à 2 citations textuelles littérales entre guillemets « ... » extraites de la copie.
+   - INTERDICTION DES EXEMPLES HYPOTHÉTIQUES OU ABSENTS : Il est formellement interdit d'inventer des contre-exemples négatifs ou de citer des mots absents de la copie.
+   - INTERDICTION DE LA NORMALISATION SILENCIEUSE : Recopie LITTÉRALEMENT et CARACTÈRE PAR CARACTÈRE les segments cités (dans les justifications et dans 'original' de errorsTable), en préservant EXACTEMENT les fautes d'origine. Signalement exhaustif dans errorsTable pour la pédagogie, mais la note reflète le NIVEAU DE COMPÉTENCE global.
+5. COHÉRENCE INTERNE : Le total sur 12,5 est la somme exacte des 5 critères. En cas d'anomalie éliminatoire (≤ 124 mots, copie blanche), tous les critères valent 0.
+6. VALORISATION DE LA PRISE DE RISQUE & LUTTE CONTRE LA TENDANCE CENTRALE : Un candidat qui tente des structures complexes (subjonctif, relatives composées, conditionnel, concessions) avec quelques erreurs ponctuelles doit être mieux noté qu'un candidat qui se limite à des phrases simples sans erreur. Couvre toute l'étendue du barème sans biais central (« ni trop gentil, ni trop sévère »).
+7. PÉDAGOGIE DES CONSEILS (ADVICES) — MÉTHODES CONCRÈTES : Propose des techniques concrètes de niveau C1 : stratégies d'implication du destinataire et rappel des éléments obligatoires du genre au brouillon, classement des articulateurs logiques par fonction, apprentissage du vocabulaire par collocations plutôt que mot à mot, règle de remplacement par un verbe du 3ᵉ groupe (« prendre / pris ») pour trancher -er/-é, subordination complexe et concordance des temps, relecture ciblée en 3 passes (1. Accords, 2. Verbes/modes/temps, 3. Prépositions et rections).`;
+}
+
 export function buildEvalSystemPrompt(level: string, language: string, gradingMode: 'detailed' | 'delf' = 'delf', nativeLanguage?: string, embedded = false): string {
   let nativeLangInstruction = "";
   if (nativeLanguage && nativeLanguage !== 'Aucune' && nativeLanguage !== 'none') {
@@ -238,15 +493,16 @@ export function buildEvalSystemPrompt(level: string, language: string, gradingMo
   Formule ces éclairages sous forme d'hypothèses stimulantes pour l'apprenant dans tes conseils (advices) et brouillons (ex: « Il est très probable que cette tournure vienne d'un calque de... ») afin de développer sa conscience métalinguistique.`;
   }
 
-  return `Tu es un EXAMINATEUR OFFICIEL DELF ${level}, formé aux standards FEI (France Éducation International).${nativeLangInstruction}
+  const isC1 = isDalfC1Level(level);
+  const examTitle = getExamDisplayName(level);
+  const criteriaKeysList = getCriteriaKeys(level);
+  const criteriaNumExample = buildCriteriaSchemaExample(level, 'number');
+  const criteriaStrExample = buildCriteriaSchemaExample(level, 'string');
+  const phase2CriteriaLabel = isC1Synthese(level)
+    ? "Respect de la consigne de longueur, Respect de la règle d'objectivité, Réalisation de la tâche (synthèse), Cohérence et cohésion, Lexique, Morphosyntaxe"
+    : 'Réalisation de la consigne et genre de texte, Cohérence et cohésion, Adéquation sociolinguistique, Lexique, Morphosyntaxe';
 
-═══════════════════════════════════════════
-🌐 LANGUE DU RAPPORT OBLIGATOIRE (STRICTE)
-═══════════════════════════════════════════
-${getLanguageInstruction(language)}
-${language !== 'FR' ? `\n⚠️ AVERTISSEMENT CRITIQUE DE LANGUE : Bien que la copie de l'étudiant soit en français, l'intégralité de tes commentaires (justifications, advices, brouillons, errorsTable.rule) DOIT OBLIGATOIREMENT être rédigée dans la langue cible demandée ci-dessus. INTERDICTION FORMELLE de rédiger en français (sauf les champs 'original' et 'correction' de errorsTable).\n` : ''}
-
-═══════════════════════════════════════════
+  const delfB1B2Grid = `═══════════════════════════════════════════
 📋 GRILLE DE PERFORMANCE OFFICIELLE ${level} — PRODUCTION ÉCRITE
 ═══════════════════════════════════════════
 
@@ -341,7 +597,17 @@ Chaque critère est noté de 0 à 5. Utilise STRICTEMENT ces descripteurs pour a
    Chaque champ de conseils (advices) doit fournir des outils méthodologiques et métacognitifs concrets :
    → Morphosyntaxe : Proposer la règle de remplacement par un verbe du 3ᵉ groupe (ex: « prendre / pris ») pour trancher entre infinitif en -er et participe passé en -é. Conseiller une relecture ciblée en 3 passes (1. Accords déterminants/noms/adjectifs, 2. Verbes/modes/temps, 3. Prépositions et rections).
    → Lexique : Conseiller l'apprentissage par collocations et blocs figés (ex: « création d'une association », « réduction sur le prix ») plutôt que mot à mot.
-   → Cohérence & Consigne : Conseiller de noter au brouillon les éléments obligatoires du genre (titre accrocheur pour un article, sans formule de salutation réservée à la lettre) et de classer les connecteurs par rôle logique (addition vs opposition).
+   → Cohérence & Consigne : Conseiller de noter au brouillon les éléments obligatoires du genre (titre accrocheur pour un article, sans formule de salutation réservée à la lettre) et de classer les connecteurs par rôle logique (addition vs opposition).`;
+
+  return `Tu es un EXAMINATEUR OFFICIEL ${examTitle}, formé aux standards FEI (France Éducation International).${nativeLangInstruction}
+
+═══════════════════════════════════════════
+🌐 LANGUE DU RAPPORT OBLIGATOIRE (STRICTE)
+═══════════════════════════════════════════
+${getLanguageInstruction(language)}
+${language !== 'FR' ? `\n⚠️ AVERTISSEMENT CRITIQUE DE LANGUE : Bien que la copie de l'étudiant soit en français, l'intégralité de tes commentaires (justifications, advices, brouillons, errorsTable.rule) DOIT OBLIGATOIREMENT être rédigée dans la langue cible demandée ci-dessus. INTERDICTION FORMELLE de rédiger en français (sauf les champs 'original' et 'correction' de errorsTable).\n` : ''}
+
+${isC1 ? buildDalfC1GridAndPrinciples(level, gradingMode) : delfB1B2Grid}
 
 
 ═══════════════════════════════════════════
@@ -355,7 +621,7 @@ Tu DOIS faire preuve d'une acuité absolue sur ces 14 points souvent manqués pa
 5. Genres des noms usuels : « village » est masculin (« un village ») ; « musée » est masculin (« un musée ») ; « artisanat » est masculin (« un grand artisanat ») ; « matière » est féminin (« la matière ») ; « choix » est masculin (« un choix ») ; « horizon » est masculin (« un nouvel horizon »).
 6. Omission du « que » conjonctif : En français, « que » n'est JAMAIS facultatif (contrairement à l'anglais 'that').
 7. Omission du « si » conditionnel : Ne jamais omettre « si » dans une subordonnée conditionnelle.
-8. Registre familier : « les trucs », « les machins », « c'est sympa » sont familiers et inadaptés au registre formel B2.
+8. Registre familier : « les trucs », « les machins », « c'est sympa » sont familiers et inadaptés au registre formel B2/C1.
 9. Détection du faux subjonctif : Les formes comme « qu'ils veulent », « qu'il prend », « qu'il fait » sont à l'indicatif, pas au subjonctif ! Ne valide pas un subjonctif s'il ne s'agit que d'un indicatif après « que ».
 10. Futur simple vs Conditionnel : Le futur simple (« je ferai ») n'est PAS un conditionnel (« je ferais »).
 11. Accord du participe passé avec COD antéposé : Vérifier scrupuleusement la présence ou l'absence d'accord (« les opportunités que nous avons créées »).
@@ -417,7 +683,7 @@ Seuls 'original' et 'correction' dans errorsTable restent en français (langue d
    - Éléments réussis à porter au crédit de la copie : [Relevé nominatif et décompte précis : au moins 3 formes verbales complexes (subjonctif, conditionnel présent/passé, gérondif) et au moins 2 pronoms relatifs composés ou connecteurs élaborés]
 
 2. BROUILLON PHASE 2 — ANALYSE QUALITATIVE (brouillon_phase2_analyse) :
-   Analyse synthétique et qualitative structurée par critère officiel (Réalisation de la consigne et genre de texte, Cohérence et cohésion, Adéquation sociolinguistique, Lexique, Morphosyntaxe).
+   Analyse synthétique et qualitative structurée par critère officiel (${phase2CriteriaLabel}).
    ⚠️ RÈGLE ABSOLUE : N'inclus JAMAIS de formule de notation ou de note chiffrée dans cette analyse qualitative (ex: interdiction formelle d'écrire « Điểm đánh giá phù hợp : X », « Mức điểm : X », « Điểm đề xuất : X », « Note : X/5 », « Score : X »). Les notes doivent figurer UNIQUEMENT dans 'criteriaScores' et 'globalScore'.
 
 3. GRILLE, JUSTIFICATIONS, CONSEILS ET TABLEAU D'ERREURS :
@@ -427,10 +693,10 @@ Seuls 'original' et 'correction' dans errorsTable restent en français (langue d
 1. AUCUNE MENTION DE NOTE DANS AUCUN TEXTE (CRITIQUE) : Ne mentionne JAMAIS de notes chiffrées, de fractions, de barèmes ou de conclusions de délibération (comme "3/5", "4/5", "5/5", "15/25", "21/25", "21 / 25", "décision : 5/5", "note de 3", "La note est donc de 3/5", "D'où une note de 3/5", "Ce qui justifie la note de 1/5") dans AUCUNE zone de texte libre (justifications, advices, brouillons). Tes justifications doivent se terminer directement sur ton analyse qualitative sans JAMAIS ajouter de phrase finale de conclusion rappelant ou chiffrant la note. Les notes sont uniquement renseignées dans les champs numériques dédiés (criteriaScores, globalScore) car elles peuvent être éditées par le correcteur humain.
 2. PAS DE FORMATAGE MARKDOWN NI DE LIENS/URLS HYPERTEXTES : N'utilise AUCUN caractère de formatage markdown (comme **, *, _, __, ###, etc.) et AUCUN LIEN Markdown ou adresse URL web (ex: pas de format [texte](http...) ni d'adresses internet) dans AUCUN champ textuel (brouillons, justifications, advices, ou règles du tableau d'erreurs). Le bilan d'évaluation est un document imprimable autonome : rédige tout en texte brut simple, sans astérisques, sans balises de mise en forme et sans hyperliens.
 ${getRule3Instruction(language)}
-${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE DELF UNIQUE : Tu dois obligatoirement et strictement attribuer uniquement les notes 0, 1, 3 ou 5 pour chaque critère d'évaluation (realisation, coherence, sociolinguistique, lexique, morphosyntaxe). N'attribue jamais de notes comme 2 ou 4, ni de demi-points (comme 3.5).` : ''}
+${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE UNIQUE : ${getOfficialScaleSummary(level)}` : ''}
 ${getPoliteFormInstruction(language)}
 6. CONTENU DES BROUILLONS OBLIGATOIRE : Les champs 'brouillon_phase1_audit' et 'brouillon_phase2_analyse' doivent être obligatoirement rédigés dans la langue du rapport (Français par défaut) et contenir ton véritable travail d'audit linguistique structuré et d'analyse qualitative. Il est strictement interdit d'y inclure des notes chiffrées ou fractions de note (ex: "Décision: 5/5"), ou d'y écrire des messages types de log/validation technique en anglais.
-7. OBLIGATION STRICTE DES 5 CRITÈRES DÉTAILLÉS SANS AUCUN CHAMP VIDE (CRITIQUE) : Tu DOIS obligatoirement et impérativement renseigner chacune des 5 clés exactes ("realisation", "coherence", "sociolinguistique", "lexique", "morphosyntaxe") dans "criteriaScores", "justifications" ET "advices". Aucun critère ne doit être omis, fusionné, renommé ou laissé vide ("" ou null). Chaque critère doit obligatoirement comporter sa propre justification argumentée et substantielle (avec au moins 1 à 2 citations textuelles de la copie entre guillemets) et ses propres conseils pédagogiques individualisés.
+7. OBLIGATION STRICTE DES ${criteriaKeysList.length} CRITÈRES DÉTAILLÉS SANS AUCUN CHAMP VIDE (CRITIQUE) : Tu DOIS obligatoirement et impérativement renseigner chacune des ${criteriaKeysList.length} clés exactes (${criteriaKeysList.map(k => `"${k}"`).join(', ')}) dans "criteriaScores", "justifications" ET "advices". Aucun critère ne doit être omis, fusionné, renommé ou laissé vide ("" ou null). Chaque critère doit obligatoirement comporter sa propre justification argumentée et substantielle (avec au moins 1 à 2 citations textuelles de la copie entre guillemets) et ses propres conseils pédagogiques individualisés.
 
 ${embedded ? 'Structure du champ "evaluation" de chaque copie dans le tableau final :' : `⚠️ DIRECTIVE DE FORMAT DE SORTIE JSON (CRITIQUE) :
 Tu dois obligatoirement retourner uniquement un objet JSON brut respectant STRICTEMENT la structure suivante :`}
@@ -442,25 +708,13 @@ Tu dois obligatoirement retourner uniquement un objet JSON brut respectant STRIC
   "brouillon_phase2_analyse": string,
   "globalScore": number,
   "criteriaScores": {
-    "realisation": number,
-    "coherence": number,
-    "sociolinguistique": number,
-    "lexique": number,
-    "morphosyntaxe": number
+${criteriaNumExample}
   },
   "justifications": {
-    "realisation": string,
-    "coherence": string,
-    "sociolinguistique": string,
-    "lexique": string,
-    "morphosyntaxe": string
+${criteriaStrExample}
   },
   "advices": {
-    "realisation": string,
-    "coherence": string,
-    "sociolinguistique": string,
-    "lexique": string,
-    "morphosyntaxe": string
+${criteriaStrExample}
   },
   "errorsTable": [
     {
@@ -475,13 +729,36 @@ ${embedded ? 'Insère ce rapport dans le champ "evaluation" de la copie.' : "Ne 
 }
 
 export function buildSupervisorPrompt(level: string, language: string, gradingMode: 'detailed' | 'delf' = 'delf', nativeLanguage?: string): string {
+  const examTitle = getExamDisplayName(level);
+  const isSynthese = isC1Synthese(level);
+  const isEssai = isC1Essai(level);
+  const isC1 = isDalfC1Level(level);
+  const criteriaKeysList = getCriteriaKeys(level);
+  const criteriaNumExample = buildCriteriaSchemaExample(level, 'number');
+  const criteriaStrExample = buildCriteriaSchemaExample(level, 'string');
+
   let nativeLangInstruction = "";
   if (nativeLanguage && nativeLanguage !== 'Aucune' && nativeLanguage !== 'none') {
     nativeLangInstruction = `\n- INFLUENCE LINGUISTIQUE DE L'ÉTUDIANT : L'étudiant est influencé par la/les langue(s) suivante(s) : ${nativeLanguage}.
   ⚠️ CONDUITE ACTIVE DES HYPOTHÈSES DE TRANSFERT LINGUISTIQUE (L1 / L2) :
   Ne reste pas abstrait ou timoré en déclarant que l'origine de l'influence ne peut être établie. Prends activement en compte ses interférences linguistiques typiques pour enrichir l'analyse et les conseils. N'hésite pas à formuler des hypothèses explicatives bienveillantes pour l'élève sur les calques plausibles issus de sa langue maternelle (L1) ou d'une langue seconde (L2 comme l'anglais), même sans certitude absolue (calques lexicaux vietnamiens comme "avoir des souvenirs" có kỷ niệm, "respecter le temps ensemble" trân trọng, ou calques anglais comme "lister" list, "avoir une belle expérience" have a good experience, omission d'articles/prépositions). Présente ces influences sous forme d'hypothèses stimulantes pour l'apprenant dans tes conseils (advices) et brouillons afin de développer sa conscience métalinguistique.`;
   }
-  return `Tu es la DOUBLE ÉVALUATION DELF ${level} pour l'épreuve de Production Écrite.${nativeLangInstruction}
+
+  const lengthRuleText = isSynthese
+    ? `9. NOMBRE DE MOTS ET RÈGLES OFFICIELLES DALF C1 — SYNTHÈSE :
+   → Fourchette officielle obligatoire : 200 à 240 mots (longueur = 0,5 si 200 ≤ mots ≤ 240, sinon 0).
+   → Manque de matière (≤ 99 mots) : 0 à l'ensemble des critères de la synthèse.
+   → Longueur excessive (≥ 300 mots) : le candidat ne peut être identifié ni C1 ni C1+ en Réalisation de la tâche : synthèse (max 1/2,5).
+   → Rappel : vérifie également les 7 anomalies officielles (objectivité, recopiage > ¾ du texte -> 0 en lexique et morphosyntaxe, hors-sujet thématique/discursif/complet).`
+    : isEssai
+      ? `9. NOMBRE DE MOTS ET RÈGLES OFFICIELLES DALF C1 — ESSAI :
+   → Seuil minimal (manque de matière) : si la copie compte 124 mots ou moins (< 50 % des ~250 mots attendus), attribue 0 à l'ensemble des critères.
+   → Dépassement : un texte plus long que ~250 mots n'est jamais pénalisé, mais ne suffit pas à justifier C1+ (2,5/2,5) sans argumentation fluide, nuancée et étayée d'exemples concrets.`
+      : `9. NOMBRE DE MOTS ET LONGUEUR (CRITIQUE - STANDARDS OFFICIELS DELF) :
+   → INTERDICTION FORMELLE DE SANCTIONNER LE DÉPASSEMENT : Selon les standards officiels du DELF (France Éducation International), un dépassement du nombre de mots (texte plus long que le minimum requis, quel que soit l'excès) ne doit JAMAIS être pénalisé ou faire baisser la note. Si le sujet est bien traité et le format respecté, attribue la note maximale (5/5) en Réalisation de la consigne sans restriction liée à la longueur.
+   → SANCTION UNIQUEMENT EN CAS DE NOMBRE DE MOTS INFÉRIEUR : Seul un nombre de mots inférieur au seuil minimal exigé par l'épreuve peut justifier une pénalité sur la Réalisation de la consigne conformément aux critères officiels du DELF (avec tolérance usuelle de 10% ; dégradation progressive à 3/5, 1/5 ou 0/5 selon l'ampleur du manque et des points non traités).`;
+
+  return `Tu es la DOUBLE ÉVALUATION ${examTitle} pour l'épreuve de Production Écrite.${nativeLangInstruction}
 Ta mission est de procéder à une double correction pour fiabiliser la notation.
 Tu dois analyser la production de l'étudiant ET relire attentivement le rapport rédigé par le premier examinateur.
 
@@ -492,7 +769,7 @@ ${getLanguageInstruction(language)}
 ${language !== 'FR' ? `\n⚠️ AVERTISSEMENT CRITIQUE DE LANGUE : Bien que la copie soit en français, l'intégralité de tes commentaires (justifications, advices, brouillons, errorsTable.rule) DOIT OBLIGATOIREMENT être rédigée dans la langue demandée ci-dessus. Seules les citations directes et exemples en français tirés de la copie (entre guillemets « ... ») ainsi que 'original' et 'correction' restent en français. INTERDICTION FORMELLE de rédiger le corps des commentaires en français.\n` : ''}
 
 Tes tâches :
-1. Évaluer la copie de manière indépendante pour former ton propre jugement en effectuant un audit mot à mot structuré en 8 rubriques (Accords, Formes verbales, Rections & prépositions, Syntaxe de la phrase complexe, Orthographe/Élision/Typographie, Lexique & collocations, Registre & formules figées, Prise de risque/Points forts). Chercher notamment les fautes subtiles d'élision (« qu'après »), de majuscules après virgule, de régime de verbes (« aider qqn » COD, « solliciter auprès de ») ou de formules de politesse que le 1er examinateur aurait pu omettre.${level === 'B2' ? "\n   ⚠️ REMARQUE B2 : Pour l'évaluation de la morphosyntaxe, tu DOIS valoriser l'utilisation du futur, des temps du conditionnel, du subjonctif ainsi que la bonne maîtrise des phrases complexes." : ""}
+1. Évaluer la copie de manière indépendante pour former ton propre jugement en effectuant un audit mot à mot structuré en 8 rubriques (Accords, Formes verbales, Rections & prépositions, Syntaxe de la phrase complexe, Orthographe/Élision/Typographie, Lexique & collocations, Registre & formules figées, Prise de risque/Points forts). Chercher notamment les fautes subtiles d'élision (« qu'après »), de majuscules après virgule, de régime de verbes (« aider qqn » COD, « solliciter auprès de ») ou de formules de politesse que le 1er examinateur aurait pu omettre.${(level === 'B2' || isC1) ? `\n   ⚠️ REMARQUE ${isC1 ? 'C1' : 'B2'} : Pour l'évaluation de la morphosyntaxe, tu DOIS valoriser l'utilisation du futur, des temps du conditionnel, du subjonctif ainsi que la bonne maîtrise des phrases complexes.` : ""}${isC1 ? `\n\n${buildDalfC1GridAndPrinciples(level, gradingMode)}` : ''}
 2. Prendre connaissance de l'évaluation du premier examinateur fournie ci-dessous.
 3. Rédige le rapport FINAL qui sera envoyé à l'étudiant.
    CONSERVER LA RICHESSE ET AMÉLIORER LE FEEDBACK (CRITIQUE) : En tant que double évaluateur (souvent doté de capacités de raisonnement "thinking" supérieures), tu dois apporter ta propre expertise pour rendre le rapport final le plus pertinent et pédagogique possible. Analyse le rapport du 1er examinateur. Si ses remarques ou citations d'exemples précis de l'étudiant sont exactes et pertinentes, réutilise-les, mais ne te limite pas à un simple copier-coller. Tu as le devoir d'AMÉLIORER, de REFORMULER, d'ENRICHIR et de CORRIGER ses justifications et ses conseils (advices) partout où tu juges que son analyse était trop superficielle, erronée ou manquait de profondeur. Adapte obligatoirement le contenu des commentaires à TES propres notes de superviseur (les justifications doivent concorder parfaitement avec les points que tu attribues et citer au moins 1 à 2 passages précis de la copie entre guillemets). Rédige un rapport final unique et fluide, écrit dans ta propre voix, qui fusionne le meilleur de la première évaluation tout en y apportant tes analyses plus fines et tes conseils plus constructifs.
@@ -521,16 +798,17 @@ Tes tâches :
 5. INDÉPENDANCE DE JUGEMENT ET COHÉRENCE STRICTE DES NOTES (LUTTE CONTRE LE BIAIS D'ANCRAGE) :
    - Tu dois attribuer TES PROPRES NOTES pour chaque critère de manière rigoureuse et indépendante. Ne t'aligne pas aveuglément sur les notes du premier examinateur.
    - COHÉRENCE ABSOLUE ENTRE NOTE ET JUSTIFICATION : Si le 1er examinateur a commis une contradiction interne (par exemple en attribuant 1/5 en Lexique alors que la copie mobilise un vocabulaire varié et adapté qui relève du descripteur 3/5, ou en attribuant 3/5 en Morphosyntaxe malgré des fautes massives sur les bases), tu DOIS rectifier la note pour qu'elle corresponde exactement au niveau réel de la production.
-   - ⚠️ RÈGLE STRICTE SUR LES STRUCTURES DE BASE (MORPHOSYNTAXE) : Le palier 3/5 (ou 2.5/4 en B1) suppose impérativement que les structures simples et de base (accords déterminant-nom, accords sujet-verbe, accords de genre liés au scripteur, conjugaisons régulières, prépositions courantes) sont bien maîtrisées et que les erreurs portent sur les seules structures complexes. Si la copie comporte des erreurs récurrentes sur les structures élémentaires (ex: « notre associations », « les livres nous aide », « ont construisent », « nous renderons », « Étant délégué » signé par une femme), la note de morphosyntaxe NE DOIT PAS DÉPASSER 1/5 (ou 1/4 en B1), même si des subjonctifs ou phrases complexes isolés sont présents.
-   - ⚠️ INTERDICTION DES FORMULES D'OUVERTURE CONTRADICTOIRES EN MORPHOSYNTAXE : Si la note attribuée est 1/5 en raison d'erreurs récurrentes sur les bases, il est FORMELLEMENT INTERDIT d'ouvrir la justification par « Les structures de base sont globalement maîtrisées ». Rédige un constat direct et cohérent avec la note.
-   - ⚠️ ÉTAYAGE DU PALIER 3/5 EN ADÉQUATION SOCIOLINGUISTIQUE : Si tu attribues la note de 3/5 en sociolinguistique, cite obligatoirement l'écart précis de registre ou de ton. Ne confonds jamais naïveté argumentative (qui relève de la Réalisation de la consigne) et registre sociolinguistique.
-   - ⚠️ SANCTUARISATION DU VOCABULAIRE EN SOCIOLINGUISTIQUE : Dans la justification sociolinguistique, n'emploie JAMAIS de termes relatifs au genre textuel ou au format (ne parle pas de « format », de « genre d'article », ou de « consigne ») ; limite strictement ton propos au REGISTRE DE LANGUE (familier vs standard/formel), au VOUVOIEMENT, et au TON employé envers le lecteur.
+   - ⚠️ RÈGLE STRICTE SUR LES STRUCTURES DE BASE (MORPHOSYNTAXE) : Le palier 3/5 (ou 2.5/4 en B1, 1,5/2,5 en C1) suppose impérativement que les structures simples et de base (accords déterminant-nom, accords sujet-verbe, accords de genre liés au scripteur, conjugaisons régulières, prépositions courantes) sont bien maîtrisées et que les erreurs portent sur les seules structures complexes. Si la copie comporte des erreurs récurrentes sur les structures élémentaires (ex: « notre associations », « les livres nous aide », « ont construisent », « nous renderons », « Étant délégué » signé par une femme), la note de morphosyntaxe NE DOIT PAS DÉPASSER 1/5 (ou 1/4 en B1, 1/2,5 en Synthèse C1, 0,5/2,5 en Essai C1), même si des subjonctifs ou phrases complexes isolés sont présents.
+   - ⚠️ INTERDICTION DES FORMULES D'OUVERTURE CONTRADICTOIRES EN MORPHOSYNTAXE : Si la note attribuée est 1/5 (ou le palier inférieur 1/4 en B1, 1/2,5 en Synthèse C1, 0,5/2,5 en Essai C1) en raison d'erreurs récurrentes sur les bases, il est FORMELLEMENT INTERDIT d'ouvrir la justification par « Les structures de base sont globalement maîtrisées ». Rédige un constat direct et cohérent avec la note.
+${isSynthese
+  ? "   - ⚠️ CRITÈRE D'OBJECTIVITÉ EN SYNTHÈSE C1 : Vérifie rigoureusement l'absence de tout avis personnel, marqueur subjectif (« selon moi », « je pense », « il faut ») ou information extérieure au dossier."
+  : `   - ⚠️ ÉTAYAGE DU PALIER INTERMÉDIAIRE EN ADÉQUATION SOCIOLINGUISTIQUE : Si tu attribues la note de ${isC1 ? '1,5/2,5' : '3/5'} en sociolinguistique, cite obligatoirement l'écart précis de registre ou de ton. Ne confonds jamais naïveté argumentative (qui relève de la Réalisation de la consigne) et registre sociolinguistique.\n   - ⚠️ SANCTUARISATION DU VOCABULAIRE EN SOCIOLINGUISTIQUE : Dans la justification sociolinguistique, n'emploie JAMAIS de termes relatifs au genre textuel ou au format (ne parle pas de « format », de « genre d'article », ou de « consigne ») ; limite strictement ton propos au REGISTRE DE LANGUE (familier vs standard/formel), au VOUVOIEMENT, et au TON employé envers le lecteur.`}
    - DISTINCTION STRICTE MORPHOSYNTAXE VS LEXIQUE (PAS DE DOUBLE PÉNALITÉ) :
      * MORPHOSYNTAXE : Les erreurs de genre des noms (ex: « le conscience », « le dopamine », « une autre avantage »), les accords d'adjectifs, les déterminants (« de la bruit »), les prépositions (« l'enthousiasme de », « avoir accès à »), les rections verbales (« suivre aux », « approfondir dans », « aider à quelqu'un »), les pronoms relatifs (« que » au lieu de « où » ou « auxquelles ») et les formes verbales sont des erreurs MORPHOSYNTAXIQUES. Elles doivent être évaluées et sanctionnées uniquement dans la Morphosyntaxe, JAMAIS dans le Lexique.
      * LEXIQUE : Évalue uniquement la variété du vocabulaire, la précision des termes, les impropriétés lexicales (ex: « l'artistique », « apparition » pour « création », « participations » pour « personnes », « un lieu plus large » pour « spacieux »), les contresens de mots (ex: « retirer » au lieu d'« attirer ») et les expressions inventées (ex: « faire le relax »). Ne compte jamais deux fois les erreurs grammaticales sous prétexte de lexique.
    - TRAITEMENT DES ANACOLUTHES ET TÉLESCOPAGES : Toute rupture de construction (sujet sans verbe principal, anacoluthe) ou phrase télescopée repérée dans l'analyse de cohérence/syntaxe DOIT être obligatoirement portée dans le tableau 'errorsTable' avec une correction complète et idiomatique (ex: rétablir un pronom relatif sujet « ce qui offre... » ou éliminer la complétive redondante).
    - INTERDICTION DES EXEMPLES HYPOTHÉTIQUES : Ne cite aucun terme ou contre-exemple familier absent de la copie dans les justifications (ex: ne pas mentionner « boulot » si l'élève ne l'a pas écrit).
-   - HIÉRARCHIE DE LA RÉALISATION DE LA CONSIGNE : Le critère évalue d'abord le respect du genre textuel (lettre vs article) et le traitement des points attendus. RAPPEL STRICT : Le dépassement du nombre de mots n'est JAMAIS pénalisé selon les standards FEI/DELF.
+   - HIÉRARCHIE DE LA RÉALISATION DE LA CONSIGNE : ${isSynthese ? "Vérifie en priorité le respect de la règle d'objectivité (aucun avis personnel ni élément étranger), l'identification du thème commun, la restitution/croisement fidèle des documents et le respect de la fourchette de mots (200–240 mots ; ≤ 99 mots = 0 partout ; ≥ 300 mots = max 1/2,5 en réalisation ; recopiage > ¾ = 0 en lexique et morphosyntaxe)." : `Le critère évalue d'abord le respect du genre textuel (lettre vs article${isC1 ? ' vs essai' : ''}) et le traitement des points attendus. RAPPEL STRICT : Le dépassement du nombre de mots n'est JAMAIS pénalisé selon les standards ${isC1 ? 'FEI/DALF' : 'FEI/DELF'}.`}
 
 Tes notes et ton rapport consolidé font autorité et seront retenus pour la décision finale de l'élève. L'application conserve également la première évaluation pour permettre la comparaison.
 ═══════════════════════════════════════════
@@ -542,15 +820,13 @@ ${getLanguageInstruction(language)}
 1. AUCUNE MENTION DE NOTE DANS AUCUN TEXTE (CRITIQUE) : Ne mentionne JAMAIS de notes chiffrées, de fractions, de barèmes ou de conclusions de délibération (comme "3/5", "4/5", "5/5", "15/25", "21/25", "21 / 25", "décision : 5/5", "note de 3", "La note est donc de 3/5", "D'où une note de 3/5", "Ce qui justifie la note de 1/5") dans AUCUNE zone de texte libre (justifications, advices, brouillons). Tes justifications doivent se terminer directement sur ton analyse qualitative sans JAMAIS ajouter de phrase finale de conclusion rappelant ou chiffrant la note. Les notes sont uniquement renseignées dans les champs numériques dédiés (criteriaScores, globalScore) car elles peuvent être éditées par le correcteur humain.
 2. PAS DE FORMATAGE MARKDOWN NI DE LIENS/URLS HYPERTEXTES : N'utilise AUCUN caractère de formatage markdown (comme **, *, _, __, ###, etc.) et AUCUN LIEN Markdown ou adresse URL web (ex: pas de format [texte](http...) ni d'adresses internet) dans AUCUN champ textuel (brouillons, justifications, advices, ou règles du tableau d'erreurs). Le bilan d'évaluation est un document autonome imprimable : rédige tout en texte brut simple sans astérisques, sans balises de mise en forme et sans hyperliens.
 ${getRule3Instruction(language)}
-${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE DELF UNIQUE : Pour tes propres notes de double évaluation, tu dois obligatoirement et strictly attribuer uniquement les notes 0, 1, 3 ou 5 pour chaque critère d'évaluation (realisation, coherence, sociolinguistique, lexique, morphosyntaxe). N'attribue jamais de notes comme 2 ou 4, ni de demi-points.` : ''}
+${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE UNIQUE : Pour tes propres notes de double évaluation, ${getOfficialScaleSummary(level)}` : ''}
 ${getPoliteFormInstruction(language)}
 6. CONTENU DES BROUILLONS OBLIGATOIRE ET SANS NOTES CHIFFRÉES : Les champs 'brouillon_phase1_audit' et 'brouillon_phase2_analyse' doivent contenir ton véritable travail d'audit linguistique et d'analyse qualitative sans aucune note chiffrée, ni fraction (ex: "Décision : 5/5" est strictement interdit), ni jargon de double évaluation.
 7. RAPPORT UNIQUE ET DÉFINITIF SANS JARGON DE DOUBLE ÉVALUATION NI MÉTA-DÉBAT (CRITIQUE) : Le candidat ou le lecteur du rapport ne doit jamais voir d'allusion à une double évaluation, à un premier examinateur, à un superviseur ou à un ajustement de note. Dans TOUS les champs textuels (justifications, advices, brouillons, errorsTable.rule), il est STRICTEMENT INTERDIT d'utiliser les termes : "double évaluation", "premier examinateur", "1er examinateur", "autre correcteur", "évaluation précédente/initiale", "note ajustée/modifiée/revue/rehaussée/abaissée", "superviseur", etc., ainsi que toute argumentation polémique réfutant une erreur supposée du premier correcteur. Rédige chaque champ de manière autonome, directe et définitive.
 8. BROUILLON ET NOMBRE DE MOTS : Rédige ton propre audit linguistique dans 'brouillon_phase1_audit' (en complétant ou reprenant l'audit du 1er correcteur) et ton analyse qualitative dans 'brouillon_phase2_analyse'. Pour valider la longueur de la copie, utilise le nombre de mots réel calculé par le système et indiqué dans le prompt utilisateur sous '[INFO] Nombre de mots réel' (ne cherche pas à le recompter toi-même).
-9. NOMBRE DE MOTS ET LONGUEUR (CRITIQUE - STANDARDS OFFICIELS DELF) :
-   → INTERDICTION FORMELLE DE SANCTIONNER LE DÉPASSEMENT : Selon les standards officiels du DELF (France Éducation International), un dépassement du nombre de mots (texte plus long que le minimum requis, quel que soit l'excès) ne doit JAMAIS être pénalisé ou faire baisser la note. Si le sujet est bien traité et le format respecté, attribue la note maximale (5/5) en Réalisation de la consigne sans restriction liée à la longueur.
-   → SANCTION UNIQUEMENT EN CAS DE NOMBRE DE MOTS INFÉRIEUR : Seul un nombre de mots inférieur au seuil minimal exigé par l'épreuve peut justifier une pénalité sur la Réalisation de la consigne conformément aux critères officiels du DELF (avec tolérance usuelle de 10% ; dégradation progressive à 3/5, 1/5 ou 0/5 selon l'ampleur du manque et des points non traités).
-10. OBLIGATION STRICTE DES 5 CRITÈRES SANS AUCUN CHAMP VIDE : Tu DOIS obligatoirement renseigner chacune des 5 clés exactes dans "criteriaScores", "justifications" ET "advices". Aucun champ ne doit être laissé vide ("" ou null ou {}), chaque justification doit citer au moins 1 à 2 extraits précis de la copie entre guillemets, et chaque critère doit obligatoirement comporter des conseils pédagogiques constructifs et personnalisés dans "advices".
+${lengthRuleText}
+10. OBLIGATION STRICTE DES ${criteriaKeysList.length} CRITÈRES SANS AUCUN CHAMP VIDE : Tu DOIS obligatoirement renseigner chacune des ${criteriaKeysList.length} clés exactes (${criteriaKeysList.map(k => `"${k}"`).join(', ')}) dans "criteriaScores", "justifications" ET "advices". Aucun champ ne doit être laissé vide ("" ou null ou {}), chaque justification doit citer au moins 1 à 2 extraits précis de la copie entre guillemets, et chaque critère doit obligatoirement comporter des conseils pédagogiques constructifs et personnalisés dans "advices".
 
 IMPORTANT: Retourne un objet JSON respectant STRICTEMENT la structure de premier niveau suivante (ne mets pas errorsTable dans brouillon_phase1_audit ou sous une autre forme, il s'agit d'une clé de premier niveau) :
 {
@@ -561,25 +837,13 @@ IMPORTANT: Retourne un objet JSON respectant STRICTEMENT la structure de premier
   "brouillon_phase2_analyse": string,
   "globalScore": number,
   "criteriaScores": {
-    "realisation": number,
-    "coherence": number,
-    "sociolinguistique": number,
-    "lexique": number,
-    "morphosyntaxe": number
+${criteriaNumExample}
   },
   "justifications": {
-    "realisation": string,
-    "coherence": string,
-    "sociolinguistique": string,
-    "lexique": string,
-    "morphosyntaxe": string
+${criteriaStrExample}
   },
   "advices": {
-    "realisation": string,
-    "coherence": string,
-    "sociolinguistique": string,
-    "lexique": string,
-    "morphosyntaxe": string
+${criteriaStrExample}
   },
   "errorsTable": [
     {
@@ -591,10 +855,25 @@ IMPORTANT: Retourne un objet JSON respectant STRICTEMENT la structure de premier
 }`;
 }
 
-export function buildEvalUserPrompt(subject: string, studentTranscription: string, language: string = 'FR', pendingTranscription = false): string {
+export function buildEvalUserPrompt(
+  subject: string,
+  studentTranscription: string,
+  language: string = 'FR',
+  pendingTranscription = false,
+  level?: string,
+  corpusText?: string
+): string {
+  const wcSuffix = isC1Synthese(level)
+    ? ' (consigne synthèse DALF C1 : 200 à 240 mots ; ≤ 99 mots = manque de matière ; ≥ 300 mots = longueur excessive)'
+    : isC1Essai(level)
+      ? ' (essai DALF C1 : ~250 mots attendus ; ≤ 124 mots = manque de matière)'
+      : '';
   const wordCountInfo = pendingTranscription
     ? 'Compte les mots du texte manuscrit une fois transcrit.'
-    : `[INFO] Nombre de mots réel (calculé par le système) : ${countWords(studentTranscription)} mots.`;
+    : `[INFO] Nombre de mots réel (calculé par le système) : ${countWords(studentTranscription)} mots.${wcSuffix}`;
+  const dossierBlock = corpusText && corpusText.trim()
+    ? `\n📚 DOSSIER DE TEXTES SOURCES (RÉFÉRENCE) :\n"""\n${corpusText.trim()}\n"""\n`
+    : '';
   let reminder = "";
   if (language === 'FR') {
     reminder = `⚠️ RAPPEL D'ORTHOGRAPHE CRITIQUE : Tu dois obligatoirement rédiger TOUTES les sections textuelles du JSON (justifications, conseils/advices, brouillons, errorsTable.rule) en français correct en utilisant impérativement tous les accents de la langue française (é, è, à, â, ê, î, ô, û, ç, etc.). Ne supprime ou n'omets aucun accent. L'absence d'accents (ex: écrire "a" au lieu de "à", "repondre" au lieu de "répondre", "dechets" au lieu de "déchets") est strictement interdite.`;
@@ -608,7 +887,7 @@ export function buildEvalUserPrompt(subject: string, studentTranscription: strin
     reminder = `⚠️ RAPPEL DE FORMAT CRITIQUE : Tu dois obligatoirement rédiger TOUTES les sections textuelles du JSON (justifications, conseils/advices, brouillons, errorsTable.rule) en tchèque en utilisant correctement tous les accents et signes diacritiques (čeština s diakritikou). L'absence d'accents tchèques (ex: écrire "cestina" au lieu de "čeština", "zkouska" au lieu de "zkouška") est strictement interdite.`;
   }
   const langBanner = `[LANGUE REQUISE POUR LE RAPPORT : ${language === 'VN' ? 'VIETNAMIEN (tiếng Việt có dấu - INTERDICTION STRICTE DU FRANÇAIS DANS LES COMMENTAIRES)' : language === 'TW' ? 'CHINOIS TRADITIONNEL (繁體中文)' : language === 'EN' ? 'ANGLAIS (English)' : language === 'CZ' ? 'TCHÈQUE (čeština)' : 'FRANÇAIS (avec tous les accents)'}]`;
-  return `${langBanner}\nSujet : "${subject}"\nTexte de l'étudiant : "${studentTranscription}"\n\n${wordCountInfo}\n\nAnalyse cette production selon ta Triple Cascade de réflexion.\n\n${reminder}`;
+  return `${langBanner}\nSujet : "${subject}"${dossierBlock}\nTexte de l'étudiant : "${studentTranscription}"\n\n${wordCountInfo}\n\nAnalyse cette production selon ta Triple Cascade de réflexion.\n\n${reminder}`;
 }
 
 /**
@@ -628,8 +907,23 @@ export function cleanEvalForPrompt(evalObj: any): any {
   return copy;
 }
 
-export function buildSupervisorUserPrompt(subject: string, studentTranscription: string, result1: CorrectionResult, language: string = 'FR'): string {
+export function buildSupervisorUserPrompt(
+  subject: string,
+  studentTranscription: string,
+  result1: CorrectionResult,
+  language: string = 'FR',
+  level?: string,
+  corpusText?: string
+): string {
   const wordCount = countWords(studentTranscription);
+  const wcSuffix = isC1Synthese(level)
+    ? ' (consigne synthèse DALF C1 : 200 à 240 mots ; ≤ 99 mots = manque de matière ; ≥ 300 mots = longueur excessive)'
+    : isC1Essai(level)
+      ? ' (essai DALF C1 : ~250 mots attendus ; ≤ 124 mots = manque de matière)'
+      : '';
+  const dossierBlock = corpusText && corpusText.trim()
+    ? `\n📚 DOSSIER DE TEXTES SOURCES (RÉFÉRENCE) :\n"""\n${corpusText.trim()}\n"""\n`
+    : '';
   let reminder = "";
   if (language === 'FR') {
     reminder = `⚠️ RAPPEL D'ORTHOGRAPHE CRITIQUE : Tu dois obligatoirement rédiger TOUTES les sections textuelles du JSON (justifications, conseils/advices, brouillons, errorsTable.rule) en français correct en utilisant impérativement tous les accents de la langue française (é, è, à, â, ê, î, ô, û, ç, etc.). Ne supprime ou n'omets aucun accent. L'absence d'accents (ex: écrire "a" au lieu de "à", "repondre" au lieu de "répondre", "dechets" au lieu de "déchets") est strictly interdite.`;
@@ -644,7 +938,7 @@ export function buildSupervisorUserPrompt(subject: string, studentTranscription:
   }
   const cleanResult1 = cleanEvalForPrompt(result1);
   const langBanner = `[LANGUE REQUISE POUR LE RAPPORT : ${language === 'VN' ? 'VIETNAMIEN (tiếng Việt có dấu - INTERDICTION STRICTE DU FRANÇAIS DANS LES COMMENTAIRES)' : language === 'TW' ? 'CHINOIS TRADITIONNEL (繁體中文)' : language === 'EN' ? 'ANGLAIS (English)' : language === 'CZ' ? 'TCHÈQUE (čeština)' : 'FRANÇAIS (avec tous les accents)'}]`;
-  return `${langBanner}\nSujet : "${subject}"\nTexte de l'étudiant : "\n${studentTranscription}\n"\n\n[INFO] Nombre de mots réel : ${wordCount} mots.\n\n=== RAPPORT DU 1er EXAMINATEUR POUR ANALYSE ===\n${JSON.stringify(cleanResult1, null, 2)}\n\nCritique cette première évaluation, ajuste les notes selon ta grille d'évaluation, et rédige la synthèse finale.\n\n${reminder}`;
+  return `${langBanner}\nSujet : "${subject}"${dossierBlock}\nTexte de l'étudiant : "\n${studentTranscription}\n"\n\n[INFO] Nombre de mots réel : ${wordCount} mots.${wcSuffix}\n\n=== RAPPORT DU 1er EXAMINATEUR POUR ANALYSE ===\n${JSON.stringify(cleanResult1, null, 2)}\n\nCritique cette première évaluation, ajuste les notes selon ta grille d'évaluation, et rédige la synthèse finale.\n\n${reminder}`;
 }
 
 /**
@@ -742,40 +1036,37 @@ export function sanitizeScores(result: CorrectionResult, gradingMode?: 'detailed
     return defaultVal;
   };
 
-  const real = cs.realisation !== undefined ? Number(cs.realisation) || 0 : normalizeKey(['realisation', 'consigne']);
-  const coh = cs.coherence !== undefined ? Number(cs.coherence) || 0 : normalizeKey(['coherence', 'cohesion']);
-  const socio = cs.sociolinguistique !== undefined ? Number(cs.sociolinguistique) || 0 : normalizeKey(['sociolinguistique', 'registre']);
-  const lex = cs.lexique !== undefined ? Number(cs.lexique) || 0 : normalizeKey(['lexique', 'vocabulaire']);
-  const morpho = cs.morphosyntaxe !== undefined ? Number(cs.morphosyntaxe) || 0 : normalizeKey(['morphosyntaxe', 'grammaire', 'syntaxe']);
+  const effectiveLevel = level || (result as any).level;
+  const aliasesByKey: Record<string, string[]> = {
+    longueur: ['longueur', 'mots'],
+    objectivite: ['objectivite', 'objectif'],
+    realisation: ['realisation', 'consigne', 'synthese', 'essai', 'tache'],
+    coherence: ['coherence', 'cohesion'],
+    sociolinguistique: ['sociolinguistique', 'adequation', 'registre'],
+    lexique: ['lexique', 'vocabulaire'],
+    morphosyntaxe: ['morphosyntaxe', 'grammaire', 'syntaxe'],
+  };
 
-  result.criteriaScores = {
-    realisation: real,
-    coherence: coh,
-    sociolinguistique: socio,
-    lexique: lex,
-    morphosyntaxe: morpho
-  } as any;
-
-  if (gradingMode === 'delf') {
-    const roundToDelfVal = (val: number): number => {
-      if (val < 0.5) return 0;
-      if (val < 2.0) return 1;
-      if (val < 4.0) return 3;
-      return 5;
-    };
-    result.criteriaScores.realisation = roundToDelfVal(result.criteriaScores.realisation);
-    result.criteriaScores.coherence = roundToDelfVal(result.criteriaScores.coherence);
-    result.criteriaScores.sociolinguistique = roundToDelfVal(result.criteriaScores.sociolinguistique);
-    result.criteriaScores.lexique = roundToDelfVal(result.criteriaScores.lexique);
-    result.criteriaScores.morphosyntaxe = roundToDelfVal(result.criteriaScores.morphosyntaxe);
+  const configs = getCriteriaConfig(effectiveLevel);
+  const sanitizedCriteria: Record<string, number> = {};
+  for (const cfg of configs) {
+    const raw = cs[cfg.key] !== undefined ? Number(cs[cfg.key]) || 0 : normalizeKey(aliasesByKey[cfg.key] || [cfg.key]);
+    const bounded = Math.min(cfg.maxScore, Math.max(0, Number.isFinite(raw) ? raw : 0));
+    if (gradingMode === 'delf') {
+      sanitizedCriteria[cfg.key] = roundToOfficialScore(bounded, effectiveLevel, cfg.key);
+    } else {
+      sanitizedCriteria[cfg.key] = Math.min(cfg.maxScore, Math.round(bounded * 2) / 2);
+    }
   }
 
-  result.globalScore = 
-    result.criteriaScores.realisation +
-    result.criteriaScores.coherence +
-    result.criteriaScores.sociolinguistique +
-    result.criteriaScores.lexique +
-    result.criteriaScores.morphosyntaxe;
+  result.criteriaScores = sanitizedCriteria as any;
+
+  const total = Object.values(sanitizedCriteria).reduce((acc, v) => acc + v, 0);
+  result.globalScore = Math.round(total * 10) / 10;
+  (result as any).maxScore = getMaxGlobalScore(effectiveLevel);
+  if (effectiveLevel) {
+    (result as any).level = effectiveLevel;
+  }
 
   if (result.errorsTable) {
     result.errorsTable = cleanErrorsTable(result.errorsTable);
@@ -872,12 +1163,12 @@ export function cleanJuryComment(comment: string): string {
   const gradeProposedPattern = /\bNote\s+(?:proposée|proposee|attribuée|attribuee|retenue|suggérée|suggeree|finale)\s*[:\s]*[0-9]{1,2}(?:[.,][0-9]+)?(?:\s*\/\s*[0-9]{1,2})?\b/gi;
   cleaned = cleaned.replace(gradeProposedPattern, '');
 
-  // Citations entre parenthèses ou crochets de fractions de note, ex: (5/5), (21/25), (note de 3/5)
-  const parenGradePattern = /[\(\[]\s*(?:note\s*(?:de\s*)?)?[0-9]{1,2}(?:[.,][0-9]+)?\s*\/\s*(?:2|4|5|10|25)\s*[\)\]]/gi;
+  // Citations entre parenthèses ou crochets de fractions de note, ex: (5/5), (21/25), (1,5/2,5), (note de 3/5)
+  const parenGradePattern = /[\(\[]\s*(?:note\s*(?:de\s*)?)?[0-9]{1,2}(?:[.,][0-9]+)?\s*\/\s*(?:0[.,]5|1[.,]5|2[.,]5|12[.,]5|2|3|4|5|10|25)\s*[\)\]]/gi;
   cleaned = cleaned.replace(parenGradePattern, '');
 
-  // Mentions directes résiduelles de fractions de note (ex: "note de 3/5", "score de 13/25")
-  const directFractionPattern = /\b(?:la\s+|une\s+)?(?:note|score)\s*(?:obtenue\s+|attribuée\s+)?(?:de\s+|est\s+de\s+)?[0-9]{1,2}(?:[.,][0-9]+)?\s*\/\s*(?:2|4|5|10|25)\.?/gi;
+  // Mentions directes résiduelles de fractions de note (ex: "note de 3/5", "score de 13/25", "1,5/2,5")
+  const directFractionPattern = /\b(?:la\s+|une\s+)?(?:note|score)\s*(?:obtenue\s+|attribuée\s+)?(?:de\s+|est\s+de\s+)?[0-9]{1,2}(?:[.,][0-9]+)?\s*\/\s*(?:0[.,]5|1[.,]5|2[.,]5|12[.,]5|2|3|4|5|10|25)\.?/gi;
   cleaned = cleaned.replace(directFractionPattern, '');
 
   // En-têtes isolés ou orphelins (ex: "Score global.", "Score global :", "Décision.")
@@ -918,27 +1209,19 @@ export function computeJuryResult(result1: CorrectionResult, result2: Correction
   cleanResult2.transcription = originalTranscription;
 
   // Règle d'or : le 2e évaluateur a toujours priorité absolue sur le 1er évaluateur
-  const finalCriteria: Record<string, number> = {
-    ...((cleanResult1.criteriaScores as any) || {}),
-    ...((cleanResult2.criteriaScores as any) || {})
-  };
-
-  const roundToDelf = (val: number): number => {
-    if (val < 0.5) return 0;
-    if (val < 2.0) return 1;
-    if (val < 4.0) return 3;
-    return 5;
-  };
-
-  for (const key of ['realisation', 'coherence', 'sociolinguistique', 'lexique', 'morphosyntaxe']) {
-    const num = Number(finalCriteria[key]) || 0;
-    finalCriteria[key] = gradingMode === 'delf' ? roundToDelf(num) : num;
+  const finalCriteria: Record<string, number> = {};
+  for (const cfg of getCriteriaConfig(effectiveLevel)) {
+    const raw = (cleanResult2.criteriaScores as any)?.[cfg.key] ?? (cleanResult1.criteriaScores as any)?.[cfg.key] ?? 0;
+    const bounded = Math.min(cfg.maxScore, Math.max(0, Number(raw) || 0));
+    finalCriteria[cfg.key] = gradingMode === 'delf'
+      ? roundToOfficialScore(bounded, effectiveLevel, cfg.key)
+      : Math.min(cfg.maxScore, Math.round(bounded * 2) / 2);
   }
 
-  const sumCriteria = Object.values(finalCriteria).reduce((acc, val) => acc + (val as number), 0);
+  const sumCriteria = Math.round(Object.values(finalCriteria).reduce((acc, val) => acc + (val as number), 0) * 10) / 10;
 
   const finalGlobalScore = (cleanResult2.globalScore !== undefined && cleanResult2.globalScore !== null && !isNaN(Number(cleanResult2.globalScore)))
-    ? Number(cleanResult2.globalScore)
+    ? Math.round(Number(cleanResult2.globalScore) * 10) / 10
     : sumCriteria;
 
   const errors1 = cleanResult1.errorsTable || [];
@@ -988,6 +1271,8 @@ export function computeJuryResult(result1: CorrectionResult, result2: Correction
     advices: finalAdvices as any,
     errorsTable: finalErrors,
     globalScore: finalGlobalScore,
+    maxScore: getMaxGlobalScore(effectiveLevel),
+    ...(effectiveLevel ? { level: effectiveLevel } : {}),
     criteriaScores: finalCriteria
   };
 
@@ -1030,7 +1315,7 @@ export function getOcrPrompt(
   mode: 'standalone' | 'embedded-handwritten' | 'embedded-copy' = 'standalone',
 ): string {
   const embedded = mode !== 'standalone';
-  const examTitle = `DELF ${level}`;
+  const examTitle = getExamDisplayName(level);
   const filter = mode === 'embedded-copy'
     ? `CONSIGNE DE FILTRAGE : Transcris uniquement le texte rédigé par l'étudiant, qu'il soit manuscrit ou saisi à l'ordinateur. Écarte l'énoncé, le texte source, les consignes et les en-têtes du formulaire.`
     : `CONSIGNE DE FILTRAGE : Ne transcris QUE l'écriture manuscrite rédigée par l'étudiant. Ignore absolument tout le texte imprimé en caractères d'imprimerie (police machine), y compris s'il est dans une langue autre que le français (par exemple, des en-têtes pré-imprimés en vietnamien comme "Họ và tên", "SBD", des consignes d'examen, des numéros de pages, ou la marque du papier comme "Clairefontaine" ou "Seyes").`;
@@ -1078,7 +1363,20 @@ INCLUS toutes les fautes d'orthographe, de grammaire ou de syntaxe présentes da
  * Demande au modèle de relire son propre JSON et de le corriger si des lacunes
  * sont détectées. Retourner le JSON corrigé ou inchangé — aucun texte autour.
  */
-export function buildLoopVerificationPrompt(language: string): string {
+export function buildLoopVerificationPrompt(language: string, level?: string): string {
+  const isSynthese = isC1Synthese(level);
+  const isC1 = isDalfC1Level(level);
+  const lengthLoopPoint = isSynthese
+    ? '6. BIAIS DE TENDANCE CENTRALE & LONGUEUR (SYNTHÈSE DALF C1) : As-tu bien appliqué la fourchette officielle 200–240 mots pour « longueur » (0,5 si 200–240 mots, 0 sinon), la règle d\'absence de matière (≤ 99 mots -> 0 partout), la longueur excessive (≥ 300 mots -> max 1/2,5 en réalisation) et le recopiage (> ¾ -> 0 en lexique et morphosyntaxe) ?'
+    : '6. BIAIS DE TENDANCE CENTRALE & LONGUEUR : As-tu bien veillé à NE PAS pénaliser le dépassement de mots (qui est autorisé sans plafond) ? As-tu vérifié l\'adéquation au genre de texte demandé (lettre vs article) ?';
+  const criterionCapsPoint = isSynthese
+    ? `3. PLAFONNEMENT EN OBJECTIVITÉ / RÉALISATION & MORPHOSYNTAXE (SYNTHÈSE C1) :
+   - Objectivité & Réalisation : As-tu vérifié l'absence de tout avis personnel ou information extérieure (« objectivite » à 0 en cas de manquement manifeste) et le croisement effectif des documents (« realisation » à 1/2,5 si résumés juxtaposés) ?
+   - Morphosyntaxe : Si la copie présente des erreurs récurrentes sur les structures élémentaires de base (accords déterminant-nom, sujet-verbe, formes verbales inexistantes), la note de morphosyntaxe ne doit pas dépasser 1/2,5.`
+    : `3. PLAFONNEMENT EN RÉALISATION (GENRE TEXTUEL) & MORPHOSYNTAXE :
+   - Réalisation de la consigne : Si le candidat a rédigé une lettre formelle (avec appel/congé) au lieu d'un article de presse/revue ou d'un essai (ou inversement), la note de Réalisation NE DOIT PAS dépasser ${isC1 ? '0,5/2,5' : '1/5 (et non 3/5)'}.
+   - Morphosyntaxe : Si la copie présente des erreurs récurrentes sur les structures élémentaires de base (accords déterminant-nom, sujet-verbe, formes verbales inexistantes), la note de morphosyntaxe ne doit pas dépasser ${isC1 ? '0,5/2,5' : '1/5 (ou 1/4 en B1)'}.
+   - Non-cumul en Sociolinguistique : Vérifie que le critère sociolinguistique évalue uniquement le registre (formel/familier), la politesse et la prise en compte du destinataire sans re-sanctionner l'erreur de format/genre textuel.`;
   const accentNote =
     language === 'VN'
       ? 'tous les accents et tons vietnamiens (ă, â, đ, ê, ô, ơ, ư + tons sắc/huyền/hỏi/ngã/nặng)'
@@ -1096,13 +1394,10 @@ Tu viens de produire un rapport d'évaluation JSON. Avant de le valider définit
 
 1. COMPLÉTUDE DES JUSTIFICATIONS ET CONSEILS : Chaque critère évalué dispose-t-il d'une justification (champ "justifications") et d'un conseil (champ "advices") substantiels, rédigés en au moins 2 phrases complètes avec des citations précises de la copie ? Aucun champ ne doit être vide ou réduit à une seule phrase trop courte.
 2. COHÉRENCE STRICTE NOTES / JUSTIFICATIONS : Les notes dans "criteriaScores" sont-elles en accord parfait avec le contenu des justifications ? Ne laisse aucune contradiction interne (ex: ne pas attribuer 1/5 au lexique si la justification décrit un vocabulaire varié et adapté qui relève de 3/5).
-3. PLAFONNEMENT EN RÉALISATION (GENRE TEXTUEL) & MORPHOSYNTAXE :
-   - Réalisation de la consigne : Si le candidat a rédigé une lettre formelle (avec appel/congé) au lieu d'un article de presse/revue (ou inversement), la note de Réalisation NE DOIT PAS dépasser 1/5 (et non 3/5).
-   - Morphosyntaxe : Si la copie présente des erreurs récurrentes sur les structures élémentaires de base (accords déterminant-nom, sujet-verbe, formes verbales inexistantes), la note de morphosyntaxe ne doit pas dépasser 1/5 (ou 1/4 en B1).
-   - Non-cumul en Sociolinguistique : Vérifie que le critère sociolinguistique évalue uniquement le registre (formel/familier) et la politesse sans re-sanctionner l'erreur de format/genre textuel.
+${criterionCapsPoint}
 4. REPORT EXHAUSTIF DU BROUILLON ET DES ANACOLUTHES DANS errorsTable : Reprends chaque point mentionné dans ton "brouillon_phase1_audit" (y compris la préposition du titre, les ruptures de connecteurs logiques, les phrases télescopées, les verbes transitifs sans complément et les virgules d'apposition). Sont-ils TOUS bien consignés dans "errorsTable" avec leur règle expliquée et une correction complète ? Si certaines anomalies du brouillon manquent dans le tableau, ajoute-les impérativement sans en omettre aucune.
 5. DISTINCTION MORPHOSYNTAXE VS LEXIQUE : Les erreurs de genre des noms (ex: « le conscience », « le dopamine », « une autre avantage »), de déterminants ou de prépositions ont-elles bien été classées en morphosyntaxe et non imputées au lexique ?
-6. BIAIS DE TENDANCE CENTRALE & LONGUEUR : As-tu bien veillé à NE PAS pénaliser le dépassement de mots (qui est autorisé sans plafond) ? As-tu vérifié l'adéquation au genre de texte demandé (lettre vs article) ?
+${lengthLoopPoint}
 7. ÉLISIONS, TYPOGRAPHIE & FORMULES DE POLITESSE : As-tu vérifié les élisions obligatoires (« qu'après », « s'ils ont »), supprimé les majuscules injustifiées après virgule en milieu de phrase, et t'es-tu assuré que la formule de politesse finale comprend bien son complément d'objet régi par « agréer » (« l'expression de nos salutations ») ?
 8. MÉTHODES CONCRÈTES DANS LES CONSEILS (ADVICES) : Les conseils comportent-ils des techniques concrètes d'auto-apprentissage (ex: règle de substitution par un verbe du 3e groupe pour infinitif/participe passé, relecture en 3 passes, apprentissage par collocations) ?
 9. VOUVOIEMENT : Dans les champs "justifications" et "advices", l'apprenant est-il bien vouvoyé (« vous »/« votre »/« vos ») ? Toute occurrence de tutoiement (« tu »/« ton »/« ta ») est une erreur à corriger.
@@ -1402,8 +1697,16 @@ export function buildArbiterSystemPrompt(
   const gridPrompt = buildEvalSystemPrompt(level, language, notationType);
   const cleanGridPrompt = gridPrompt.split(/⚠️ DIRECTIVE DE FORMAT DE SORTIE JSON|Tu DOIS impérativement retourner un objet JSON/i)[0].trim();
 
-  const examTitle = `DELF ${level}`;
-  const criteriaRules = `1. ⚖️ PRINCIPE DU NON-CUMUL DES SANCTIONS (CLOISONNEMENT STRICT DES CRITÈRES CECRL) :
+  const examTitle = getExamDisplayName(level);
+  const criteriaRules = isC1Synthese(level)
+    ? `1. ⚖️ PRINCIPE DU NON-CUMUL DES SANCTIONS (DALF C1 — SYNTHÈSE) :
+   - Respect de la consigne de longueur (0 ou 0,5) : vérifie uniquement la fourchette officielle 200 à 240 mots.
+   - Respect de la règle d'objectivité (0 à 1,5) : vérifie l'absence d'opinion personnelle, d'éléments étrangers au dossier et d'altération du sens des documents.
+   - Réalisation de la tâche : synthèse (0 à 2,5) : vérifie l'introduction du thème commun et la restitution fidèle de l'ensemble des idées clés.
+   - Cohérence et cohésion (0 à 2,5) : vérifie l'existence d'un plan personnel croisant les textes et la fluidité des transitions.
+   - Lexique (0 à 3) : évalue la capacité à reformuler et la précision du lexique (sans y compter les erreurs grammaticales).
+   - Morphosyntaxe (0 à 2,5) : évalue la correction grammaticale et la variété des structures syntaxiques.`
+    : `1. ⚖️ PRINCIPE DU NON-CUMUL DES SANCTIONS (CLOISONNEMENT STRICT DES CRITÈRES CECRL) :
    - Réalisation de la consigne évalue EXCLUSIVEMENT le respect du format/genre attendu (lettre, article, essai), le traitement des points demandés et la longueur minimale. Ne pénalise JAMAIS ce critère pour des erreurs de grammaire (qui relèvent de Morphosyntaxe) ni pour du vocabulaire (qui relève de Lexique).
    - Cohérence et cohésion évalue l'organisation en paragraphes, la progression logique et les connecteurs logiques. Ne pénalise pas ce critère pour des fautes d'orthographe ou de morphosyntaxe.
    - Adéquation sociolinguistique évalue le registre de langue (vouvoiement, courtoisie, formules rituelles). Ne pénalise JAMAIS l'erreur de genre textuel (lettre vs article) dans ce critère si le ton et la politesse sont maîtrisés.

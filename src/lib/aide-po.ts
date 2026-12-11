@@ -15,7 +15,7 @@ export const AIDE_PO = {
   po_epreuve: {
     titre: "Type d'épreuve orale",
     texte: [
-      "Choisissez l'examen avant de charger les enregistrements : la grille de critères en dépend (B1 avec Entretien, B2, ou Interprétation).",
+      "Choisissez l'examen avant de charger les enregistrements : la grille de critères en dépend (DELF B1 avec entretien, DELF B2, DALF C1 ou Interprétation).",
       "Changer d'épreuve remet les modèles d'évaluation sur « Léger ». Pour l'interprétation, la note se fait sur le maximum que vous définissez.",
     ],
   },
@@ -63,7 +63,7 @@ export const AIDE_PO = {
     texte: [
       "1) Importez l'exposé du candidat : l'IA propose des questions de débat, et vous mettez le dossier de côté.",
       "2) Après le débat, reprenez le dossier, importez le second enregistrement et lancez la notation de l'ensemble.",
-      "Ce mode ne concerne que le DELF B2 : choisissez-le en haut de la page.",
+      "Ce mode concerne le DELF B2 et le DALF C1 : choisissez l'un des deux en haut de la page.",
     ],
   },
   po_effacerEtape: {

@@ -27,6 +27,7 @@ import {
   safeParseJson,
   getLanguageInstruction,
   getAudioTranscriptionPrompt,
+  getPoExamDisplayName,
 } from './promptUtils';
 import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from '../externalPromptSafety';
 
@@ -34,6 +35,7 @@ import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from '../externa
 export const CRITERIA_BY_LEVEL: Record<string, string[]> = {
   B1: ['entretien', 'interaction', 'monologue', 'lexique', 'morphosyntaxe', 'phonologie'],
   B2: ['monologue', 'interaction', 'lexique', 'morphosyntaxe', 'phonologie'],
+  C1: ['monologue', 'interaction', 'lexique', 'morphosyntaxe', 'phonologie'],
 };
 
 export interface ExternalSupervisionTask {
@@ -92,7 +94,7 @@ export function buildExternalSupervisionMarkdown(
   const criteria = CRITERIA_BY_LEVEL[config.level] || CRITERIA_BY_LEVEL.B2;
   const ids = tasks.map(t => JSON.stringify(t.fileId)).join(', ');
 
-  const header = `# Double évaluation externe DELF ${config.level} — Production Orale
+  const header = `# Double évaluation externe ${getPoExamDisplayName(config.level)} — Production Orale
  
 Tu joues le rôle de la DOUBLE ÉVALUATION (examinateur superviseur) d'une épreuve de PRODUCTION ORALE. Tu dois traiter **chacune des ${tasks.length} copie(s)** listée(s) plus bas en appliquant les CONSIGNES DU SUPERVISEUR (section suivante). Tu n'as pas accès à l'audio : fie-toi à la transcription annotée (API/IPA) et au critère de phonologie établi par le 1er examinateur, en l'ajustant uniquement si sa justification est incohérente.
  
@@ -134,7 +136,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations et v�
 1. **COMPLÉTUDE** : Chaque critère dispose-t-il d'une justification et d'un conseil (advices) en au moins 2 phrases complètes ?
 2. **COHÉRENCE NOTES/COMMENTAIRES** : Les notes dans \`criteriaScores\` correspondent-elles exactement au niveau décrit dans les justifications ?
 3. **ERREURS OMISES & SYNCHRONISATION** : Y a-t-il des erreurs linguistiques flagrantes dans la transcription absentes de \`errorsTable\` ? Toute faute corrigée dans \`transcriptionCorrigee\` est-elle bien répertoriée dans \`errorsTable\` (zéro correction silencieuse) ? Les simples bégaiements oraux sans faute ont-ils bien été exclus d'errorsTable ?
-4. **BIAIS CENTRAL & PLAFONDS** : As-tu évité les notes moyennes par défaut là où la performance était clairement insuffisante ou bonne ? As-tu appliqué le plafond de Lexique à 1/5 (B2) ou 1/4 (B1) en cas de recours répété à une langue étrangère ?
+4. **BIAIS CENTRAL & PLAFONDS** : As-tu évité les notes moyennes par défaut là où la performance était clairement insuffisante ou bonne ? As-tu appliqué le plafond de Lexique à 1/5 (B2/C1) ou 1/4 (B1) en cas de recours répété à une langue étrangère ?
 5. **VOUVOIEMENT** : Les champs \`justifications\` et \`advices\` utilisent-ils uniquement le vouvoiement (« vous ») ?
 6. **LANGUE OBLIGATOIRE** : Le rapport est-il rédigé STRICTEMENT dans la langue demandée (${config.language === 'VN' ? 'Vietnamien' : config.language === 'FR' ? 'Français' : config.language}) avec tous les accents et signes diacritiques ? Il est STRICTEMENT INTERDIT de rédiger en français si la langue demandée est le vietnamien.
 7. **AUCUNE MENTION DE NOTE CHIFFRÉE DANS LE TEXTE** : Les justifications, conseils et brouillons sont-ils exempts de toute note chiffrée ou fraction (comme « Điểm đánh giá phù hợp : X », « Mức điểm : X », « Note : X/5 » ; les notes vont UNIQUEMENT dans criteriaScores) ?
@@ -400,7 +402,7 @@ export function buildArbiterMarkdown(
   const criteria = CRITERIA_BY_LEVEL[config.level] || CRITERIA_BY_LEVEL.B2;
   const ids = tasks.map(t => JSON.stringify(t.fileId)).join(', ');
 
-  const header = `# 3e évaluation (ARBITRE) — DELF ${config.level} Production Orale
+  const header = `# 3e évaluation (ARBITRE) — ${getPoExamDisplayName(config.level)} Production Orale
 
 Tu es un TROISIÈME examinateur ARBITRE d'une épreuve de PRODUCTION ORALE. Pour chacune des ${tasks.length} copie(s), tu reçois la transcription et DEUX évaluations indépendantes (examinateur 1 et examinateur 2). Ta mission :
 1. Relis la transcription et repère les fautes de GRAMMAIRE et de LEXIQUE que les DEUX évaluations précédentes auraient omises ; ajoute-les au tableau d'erreurs (réservé exclusivement au linguistique). Concernant la phonologie : évalue et retiens uniquement les erreurs de prononciation FLAGRANTES qui rendent le mot inintelligible, et IGNORE toutes celles pour lesquelles il existe un doute quant à savoir si la prononciation est correcte ou non. Les bégaiements oraux et hésitations relèvent de la fluidité et sont strictement exclus d'errorsTable.
@@ -428,11 +430,11 @@ ${getLanguageInstruction(config.language)}
   Assure-toi que les entrées 'original' ciblent l'erreur linguistique propre sans être polluées par des répétitions d'hésitation ou bégaiements oraux (ex: « ils ont besoin de temps » plutôt que « ils ont besoin ont besoin de de temps »).
 
 - ⚠️ ARBITRAGE DE L'INTERACTION / DÉBAT :
-  * Si le candidat ne répond sur le fond à AUCUNE question (uniquement des silences, questions en écho, ou abandons forçant l'examinateur à abréger) = 0/2 (C1) ou 0/5 (B2) OBLIGATOIRE, entraînant Lexique ≤ 1 et Morphosyntaxe ≤ 1.
-  * Si le candidat réussit à formuler 1 à 3 réponses courtes et pertinentes sur le fond avant d'échouer, ne mets PAS 0 mais attribue une note partielle basse (0.2 à 0.5/2 en C1, 1/5 en B2).
+  * Si le candidat ne répond sur le fond à AUCUNE question (uniquement des silences, questions en écho, ou abandons forçant l'examinateur à abréger) = 0/5 (B2/C1) ou 0/4 (B1) OBLIGATOIRE, entraînant Lexique ≤ 1 et Morphosyntaxe ≤ 1.
+  * Si le candidat réussit à formuler 1 à 3 réponses courtes et pertinentes sur le fond avant d'échouer, ne mets PAS 0 mais attribue une note partielle basse (1/5 en B2/C1, 1/4 en B1).
 
 - ⚠️ PLAFOND ANGLICISME :
-  Le plafond de note sur Lexique (1/5 en B2 ou 1/4 en B1) ne s'applique qu'en cas de recours RÉCURRENT (≥ 2 occurrences distinctes en langue étrangère non intégrée). Un mot d'anglais isolé unique (ex: dire une seule fois « skipper ») ne déclenche pas ce plafond. Les termes usuels oraux en français comme « Ok », « cool », « bye » ne comptent pas comme du code-switching.
+  Le plafond de note sur Lexique (1/5 en B2/C1 ou 1/4 en B1) ne s'applique qu'en cas de recours RÉCURRENT (≥ 2 occurrences distinctes en langue étrangère non intégrée). Un mot d'anglais isolé unique (ex: dire une seule fois « skipper ») ne déclenche pas ce plafond. Les termes usuels oraux en français comme « Ok », « cool », « bye » ne comptent pas comme du code-switching.
 
 - ⚠️ AUCUNE MENTION DE NOTE DANS LES TEXTES OU BROUILLONS :
   Assure-toi qu'aucune formule de score (comme « Điểm đánh giá phù hợp : X », « Mức điểm : X », « Note : X/5 ») ne subsiste dans les justifications, advices ou brouillons de l'évaluation finale.
@@ -621,7 +623,7 @@ ${getAudioTranscriptionPrompt(config.level, config.nativeLanguage, true)}
     : '';
 
   const langLabel = config.language === 'VN' ? 'Vietnamien (tiếng Việt)' : config.language === 'FR' ? 'Français' : config.language;
-  const header = `# Évaluation initiale externe DELF ${config.level} Production Orale${needsTranscription ? ' (Transcription Audio + Évaluation en une seule passe)' : ''}
+  const header = `# Évaluation initiale externe ${getPoExamDisplayName(config.level)} Production Orale${needsTranscription ? ' (Transcription Audio + Évaluation en une seule passe)' : ''}
 
 Tu joues le rôle de l'EXAMINATEUR INITIAL d'une épreuve de PRODUCTION ORALE. Tu dois ${needsTranscription ? '**transcrire** (si la transcription n\'est pas déjà fournie) puis **évaluer**' : 'évaluer'} **chacune des ${tasks.length} copie(s)** listée(s) plus bas en appliquant la GRILLE ET RÈGLES DE NOTATION (section suivante).
 

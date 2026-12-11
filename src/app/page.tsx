@@ -13,7 +13,7 @@ import HistoryView from "@/components/HistoryView";
 import SubjectGeneratorView from "@/components/SubjectGeneratorView";
 
 import * as XLSX from "xlsx";
-import { getOcrPrompt, sanitizeScores, sanitizeHallucinations, getCriteriaConfig } from "@/lib/promptUtils";
+import { getOcrPrompt, sanitizeScores, sanitizeHallucinations, getCriteriaConfig, getExamDisplayName, getMaxGlobalScore, getScoreOptionsForCriterion, isC1Synthese, isDalfC1Level } from "@/lib/promptUtils";
 import { getFriendlyModelName } from "@/lib/modelNames";
 import { formatScore } from "@/lib/scoreUtils";
 import ExternalSupervisionModal from "@/components/ExternalSupervisionModal";
@@ -133,6 +133,9 @@ export default function Home() {
     compositionDisableGrid, setCompositionDisableGrid,
     customInstructions, setCustomInstructions,
     level, setLevel, handleLevelChange,
+    c1Exercise, setC1Exercise, handleC1ExerciseChange,
+    c1SourceDossier, setC1SourceDossier,
+    batchC1SourceDossier, setBatchC1SourceDossier,
     language, setLanguage,
     gradingMode, setGradingMode,
     nativeLanguageSelect, setNativeLanguageSelect,
@@ -400,7 +403,8 @@ export default function Home() {
           supervisionModel,
           apiKeys: Object.fromEntries(Object.entries(apiKeys).map(([k, v]) => [k, { ...v, keyMode }])),
           gradingMode,
-          nativeLanguage
+          nativeLanguage,
+          corpusText: isC1Synthese(level) ? (c1SourceDossier.trim() || undefined) : undefined,
         })
       });
 
@@ -448,15 +452,16 @@ export default function Home() {
   const externalEvalSupported = evaluationExterneDisponible('pe', examType);
   const EXTERNAL_UNSUPPORTED_MSG = "L'évaluation par une IA externe (sans clé API) n'est pas disponible pour cette épreuve.\n\nUtilisez la correction avec une clé Gemini (« Analyser » ou « Lancer le lot complet »).";
 
-  // La double évaluation (case à cocher + choix « Dans l'appli / IA externe ») suit la grille du DELF :
+  // La double évaluation (case à cocher + choix « Dans l'appli / IA externe ») suit la grille DELF / DALF :
   // elle n'existe pas pour la dictée, la traduction, la grammaire ni la composition.
   const doubleEvalSupported = doubleEvaluationDisponible('pe', examType);
   const doubleEvalActive = useDoubleEval && doubleEvalSupported;
-  const DOUBLE_EVAL_DELF_ONLY_MSG = "La double évaluation est disponible pour le DELF B1 et B2 uniquement : sa grille de contrôle est celle du DELF. Pour cette épreuve, la première évaluation est conservée.";
+  const DOUBLE_EVAL_DELF_ONLY_MSG = "La double évaluation est disponible pour le DELF B1/B2 et le DALF C1 uniquement : pour cette épreuve, la première évaluation est conservée.";
 
-  // Barème réel d'une copie : 25 pour le DELF ; pour une épreuve personnalisée, celui du résultat, sinon celui du panneau.
+  // Barème réel d'une copie : 25 pour le DELF B1/B2, 12,5 pour le DALF C1 ; pour une épreuve personnalisée, celui du résultat, sinon celui du panneau.
   const getMaxScoreOf = (r?: any): number => {
     if (examType === 'delf_b1' || examType === 'delf_b2') return 25;
+    if (examType === 'dalf_c1') return 12.5;
     const propre = Number(r?.maxScore);
     return propre > 0 ? propre : customMaxScore;
   };
@@ -593,7 +598,8 @@ export default function Home() {
             level,
             language,
             gradingMode,
-            nativeLanguage
+            nativeLanguage,
+            corpusText: isC1Synthese(level) ? (batchC1SourceDossier.trim() || undefined) : undefined,
           }
         })
       });
@@ -651,7 +657,8 @@ export default function Home() {
             level,
             language,
             gradingMode,
-            nativeLanguage
+            nativeLanguage,
+            corpusText: isC1Synthese(level) ? (batchC1SourceDossier.trim() || undefined) : undefined,
           }
         })
       });
@@ -789,14 +796,14 @@ export default function Home() {
    * `delfSubject` : sujet utilisé pour le DELF (et la composition sans sujet propre).
    */
   const buildExamFields = (delfSubject: string) => {
-    const isCustom = examType !== 'delf_b1' && examType !== 'delf_b2';
+    const isCustom = !['delf_b1', 'delf_b2', 'dalf_c1'].includes(examType);
     return {
       subject: examType === 'dictee' ? 'Dictée' :
                examType === 'traduction' ? 'Traduction' :
                examType === 'grammaire' ? grammarExerciseSubject :
                examType === 'composition' ? (compositionSubject.trim() || delfSubject.trim()) : delfSubject,
-      examType: isCustom ? examType : 'delf',
-      maxScore: customMaxScore,
+      examType: isCustom ? examType : (examType === 'dalf_c1' ? 'dalf_c1' : 'delf'),
+      maxScore: isCustom ? customMaxScore : getMaxGlobalScore(level),
       // Noms lus par /api/evaluate : texte de référence propre à l'épreuve, barème de la dictée, langues de la traduction.
       referenceText: examType === 'traduction' ? translationSourceText : dictationReferenceText,
       dictationPenalties,
@@ -810,7 +817,9 @@ export default function Home() {
       exerciseSubject: grammarExerciseSubject,
       answerKey: grammarAnswerKey,
       compositionType,
-      corpusText: compositionCorpus,
+      corpusText: examType === 'composition'
+        ? compositionCorpus
+        : (examType === 'dalf_c1' && isC1Synthese(level) ? (c1SourceDossier.trim() || undefined) : undefined),
       compositionLanguage,
       disableStandardGrid: compositionDisableGrid,
       customInstructions,
@@ -977,10 +986,10 @@ export default function Home() {
       const typeBilan = detailedData.examType;
       if (['dictee', 'traduction', 'grammaire', 'composition'].includes(typeBilan)) {
         setExamType(typeBilan);
-      } else if (detailedData.level === 'B1' || detailedData.level === 'B2') {
+      } else if (detailedData.level === 'B1' || detailedData.level === 'B2' || isDalfC1Level(detailedData.level)) {
         handleLevelChange(detailedData.level);
-      } else if (!['delf_b1', 'delf_b2'].includes(examType)) {
-        setExamType(level === 'B1' ? 'delf_b1' : 'delf_b2');
+      } else if (!['delf_b1', 'delf_b2', 'dalf_c1'].includes(examType)) {
+        setExamType(level === 'B1' ? 'delf_b1' : isDalfC1Level(level) ? 'dalf_c1' : 'delf_b2');
       }
       setMode("SINGLE");
       setMainView("CORRECTION");
@@ -1019,7 +1028,7 @@ export default function Home() {
       } else if (finalData.studentEmail) {
         baseName = finalData.studentEmail.split("@")[0];
       } else {
-        baseName = "Bilan_DELF_" + level;
+        baseName = "Bilan_" + getExamDisplayName(level).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
       }
       a.download = baseName + "_" + dateStr + ".pdf";
       document.body.appendChild(a);
@@ -1195,7 +1204,7 @@ export default function Home() {
             maxScore: customMaxScore,
             dictationPenalties: examType === 'dictee' ? dictationPenalties : undefined,
             compositionType: examType === 'composition' ? compositionType : undefined,
-            corpusText: examType === 'composition' ? compositionCorpus : undefined,
+            corpusText: examType === 'composition' ? compositionCorpus : (examType === 'dalf_c1' && isC1Synthese(level) ? (batchC1SourceDossier.trim() || undefined) : undefined),
             disableStandardGrid: examType === 'composition' ? compositionDisableGrid : undefined,
           }
         })
@@ -1520,7 +1529,7 @@ export default function Home() {
             maxScore: customMaxScore,
             dictationPenalties: examType === 'dictee' ? dictationPenalties : undefined,
             compositionType: examType === 'composition' ? compositionType : undefined,
-            corpusText: examType === 'composition' ? compositionCorpus : undefined,
+            corpusText: examType === 'composition' ? compositionCorpus : (examType === 'dalf_c1' && isC1Synthese(level) ? (batchC1SourceDossier.trim() || undefined) : undefined),
             disableStandardGrid: examType === 'composition' ? compositionDisableGrid : undefined,
           }
         })
@@ -1701,7 +1710,7 @@ export default function Home() {
     item.criteriaScores = { ...item.criteriaScores, [key]: val };
     // Recalcul global
     const rawGlobal = Object.values(item.criteriaScores).reduce((a: any, b: any) => a + (Number(b) || 0), 0) as number;
-    item.globalScore = rawGlobal;
+    item.globalScore = Math.round(rawGlobal * 10) / 10;
     item.isDirty = true;
     item.scoreAdjusted = true;
     newReviews[idx] = item;
@@ -2095,7 +2104,7 @@ export default function Home() {
     }
 
     // Écrire le fichier Excel et déclencher le téléchargement
-    XLSX.writeFile(wb, `resultats_evaluation_delf_${level.toLowerCase()}.xlsx`);
+    XLSX.writeFile(wb, `resultats_evaluation_${isDalfC1Level(level) ? 'dalf_' : 'delf_'}${level.toLowerCase()}.xlsx`);
   };
 
   const handleRetryAllFailed = async () => {
@@ -2499,7 +2508,7 @@ export default function Home() {
                           <textarea value={emailBody} onChange={e => setEmailBody(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs h-32 focus:ring-2 focus:ring-blue-500/20 outline-none resize-none" />
                         </div>
                         <button onClick={() => {
-                          setEmailSubject(`Votre bilan de production écrite DELF ${level}`);
+                          setEmailSubject(`Votre bilan de production écrite ${getExamDisplayName(level)}`);
                           setEmailBody(`Bonjour,\n\nVoici la correction de votre production écrite.\n\nBien cordialement,\n\n${signature || "L'équipe pédagogique"}`);
                         }} className="w-full py-2 text-[10px] font-bold text-slate-400 hover:text-blue-600 transition-colors uppercase tracking-widest flex items-center justify-center gap-1"><RotateCcw className="w-3 h-3"/> Réinitialiser</button>
                       </div>
@@ -2523,7 +2532,7 @@ export default function Home() {
         {mainView === "CORRECTION" ? (
           <>
             <header className="print:hidden flex justify-between items-center p-8 pb-4 border-b border-slate-50">
-              <h2 className="text-2xl font-bold flex items-center gap-3"><LayoutDashboard className="w-6 h-6 text-blue-500" /> {mode === "SINGLE" ? (evaluationResult ? `Correction ${examType === 'dictee' ? 'Dictée' : examType === 'traduction' ? 'Traduction' : examType === 'grammaire' ? 'Grammaire' : examType === 'composition' ? 'Composition' : level} Terminée` : "Nouvelle évaluation") : "Traitement par Lot"}</h2>
+              <h2 className="text-2xl font-bold flex items-center gap-3"><LayoutDashboard className="w-6 h-6 text-blue-500" /> {mode === "SINGLE" ? (evaluationResult ? `Correction ${examType === 'dictee' ? 'Dictée' : examType === 'traduction' ? 'Traduction' : examType === 'grammaire' ? 'Grammaire' : examType === 'composition' ? 'Composition' : getExamDisplayName(level)} Terminée` : "Nouvelle évaluation") : "Traitement par Lot"}</h2>
               <div className="flex flex-col items-end gap-2.5 bg-slate-50 px-4 py-3 rounded-xl border border-slate-200 text-sm font-semibold">
                 {/* Première ligne : Type d'épreuve et Notation */}
                 <div className="flex items-center gap-6 w-full justify-start">
@@ -2542,6 +2551,12 @@ export default function Home() {
                         className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${examType === 'delf_b2' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
                       >
                         DELF B2
+                      </button>
+                      <button 
+                        onClick={() => handleExamTypeChange("dalf_c1")} 
+                        className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${examType === 'dalf_c1' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
+                      >
+                        DALF C1
                       </button>
                       <button 
                         onClick={() => handleExamTypeChange("traduction")} 
@@ -2573,13 +2588,13 @@ export default function Home() {
                   {/* Type de notation */}
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-900 font-bold">Barème :</span><Aide cle="partage_bareme" taille={14} />
-                    {(examType === 'delf_b1' || examType === 'delf_b2') ? (
+                    {(examType === 'delf_b1' || examType === 'delf_b2' || examType === 'dalf_c1') ? (
                       <div className="flex p-0.5 bg-white rounded-lg border border-slate-200">
                         <button 
                           onClick={() => setGradingMode('delf')} 
                           className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer ${gradingMode === 'delf' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}
                         >
-                          DELF (0, 1, 3, 5)
+                          {examType === 'dalf_c1' ? 'DALF C1 officiel' : 'DELF (0, 1, 3, 5)'}
                         </button>
                         <button 
                           onClick={() => setGradingMode('detailed')} 
@@ -2628,7 +2643,7 @@ export default function Home() {
             {mode === "SINGLE" && !evaluationResult && !isLoading && (
               <motion.div key="input" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6 h-full p-4">
                 {/* Configuration spécifique pour les épreuves personnalisées */}
-                {examType !== 'delf_b1' && examType !== 'delf_b2' && (
+                {examType !== 'delf_b1' && examType !== 'delf_b2' && examType !== 'dalf_c1' && (
                   <CustomExamConfigPanel
                     examType={examType}
                     maxScore={customMaxScore}
@@ -2664,11 +2679,55 @@ export default function Home() {
                   />
                 )}
 
-                {/* Sujet DELF pour B1/B2 */}
-                {(examType === 'delf_b1' || examType === 'delf_b2') && (
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-center bg-slate-100/50 p-2 rounded-xl"><div className="flex items-center gap-1 ml-2"><label className="text-sm font-bold text-slate-700">Sujet de l'épreuve DELF {level}</label><Aide cle="partage_sujet" taille={14} /></div><button onClick={() => setSubject("")} className="text-[10px] text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest flex items-center gap-1 mr-2"><RotateCcw className="w-3 h-3"/> Reset</button></div>
-                    <textarea value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm h-24 focus:ring-2 focus:ring-blue-500/20 outline-none resize-none" placeholder="Décrivez le sujet de production écrite..."/>
+                {/* Sous-sélecteur DALF C1 : Synthèse ou Essai */}
+                {examType === 'dalf_c1' && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-blue-50/70 border border-blue-200 px-4 py-3 rounded-2xl">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-blue-900">Épreuve DALF C1 :</span>
+                      <div className="flex p-0.5 bg-white rounded-xl border border-blue-200">
+                        <button
+                          type="button"
+                          onClick={() => handleC1ExerciseChange('synthese')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${c1Exercise === 'synthese' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-blue-700'}`}
+                        >
+                          Synthèse (/12,5)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleC1ExerciseChange('essai')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${c1Exercise === 'essai' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-blue-700'}`}
+                        >
+                          Essai argumenté (/12,5)
+                        </button>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-blue-800">
+                      {c1Exercise === 'synthese' ? 'Consigne officielle : 200 à 240 mots (objectivité stricte)' : 'Consigne officielle : 250 mots environ (minimum 125 mots)'}
+                    </span>
+                  </div>
+                )}
+
+                {/* Sujet DELF / DALF */}
+                {(examType === 'delf_b1' || examType === 'delf_b2' || examType === 'dalf_c1') && (
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center bg-slate-100/50 p-2 rounded-xl"><div className="flex items-center gap-1 ml-2"><label className="text-sm font-bold text-slate-700">Sujet de l'épreuve {getExamDisplayName(level)}</label><Aide cle="partage_sujet" taille={14} /></div><button onClick={() => setSubject("")} className="text-[10px] text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest flex items-center gap-1 mr-2"><RotateCcw className="w-3 h-3"/> Reset</button></div>
+                      <textarea value={subject} onChange={e => setSubject(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm h-24 focus:ring-2 focus:ring-blue-500/20 outline-none resize-none" placeholder={examType === 'dalf_c1' && c1Exercise === 'synthese' ? "Décrivez la consigne de synthèse du dossier..." : "Décrivez le sujet de production écrite..."}/>
+                    </div>
+                    {examType === 'dalf_c1' && isC1Synthese(level) && (
+                      <div className="space-y-2">
+                        <div className="flex justify-between items-center bg-slate-100/50 p-2 rounded-xl">
+                          <label className="text-sm font-bold text-slate-700 ml-2">Dossier de textes sources (optionnel)</label>
+                          <button onClick={() => setC1SourceDossier("")} className="text-[10px] text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest flex items-center gap-1 mr-2"><RotateCcw className="w-3 h-3"/> Reset</button>
+                        </div>
+                        <textarea
+                          value={c1SourceDossier}
+                          onChange={e => setC1SourceDossier(e.target.value)}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm h-28 focus:ring-2 focus:ring-blue-500/20 outline-none resize-y"
+                          placeholder="Collez ici les textes du dossier source si vous souhaitez que le correcteur vérifie la fidélité aux idées sources et détecte les recopiages..."
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -3320,7 +3379,9 @@ export default function Home() {
                                  const val = (item.criteriaScores as any)[key] as number;
                                  
                                  let options: number[];
-                                 if (maxScore !== 5) {
+                                 if (isDalfC1Level(itemLevel)) {
+                                   options = getScoreOptionsForCriterion(itemLevel, key, gradingMode, maxScore);
+                                 } else if (maxScore !== 5) {
                                    options = [];
                                    const steps = Math.round(maxScore * 10);
                                    for (let s = 0; s <= steps; s++) {
@@ -3668,6 +3729,7 @@ export default function Home() {
                       <p className="text-xs text-slate-500">
                         {examType === 'delf_b1' ? "Session d'examen DELF B1" :
                          examType === 'delf_b2' ? "Session d'examen DELF B2" :
+                         examType === 'dalf_c1' ? `Session d'examen ${getExamDisplayName(level)}` :
                          examType === 'traduction' ? "Épreuve de Traduction" :
                          examType === 'dictee' ? "Épreuve de Dictée" :
                          examType === 'grammaire' ? "Épreuve d'Exercices de Grammaire" :
@@ -3679,16 +3741,16 @@ export default function Home() {
                   <div className="flex items-center gap-2">
                     <span className="px-3 py-1 bg-white border border-blue-200 text-blue-700 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                      {examType.toUpperCase()}
+                      {estDelf(examType) ? getExamDisplayName(level) : examType.toUpperCase()}
                     </span>
                     <span className="px-3 py-1 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold shadow-xs">
-                      Note sur {examType === 'delf_b1' || examType === 'delf_b2' ? '25' : customMaxScore} pts
+                      Note sur {estDelf(examType) ? formatScore(getMaxGlobalScore(level)) : customMaxScore} pts
                     </span>
                   </div>
                 </div>
 
                 {/* Configuration spécifique pour les épreuves personnalisées en mode lot */}
-                {examType !== 'delf_b1' && examType !== 'delf_b2' && (
+                {examType !== 'delf_b1' && examType !== 'delf_b2' && examType !== 'dalf_c1' && (
                   <CustomExamConfigPanel
                     examType={examType}
                     maxScore={customMaxScore}
@@ -3724,14 +3786,42 @@ export default function Home() {
                   />
                 )}
 
-                {/* Sujet DELF pour B1/B2 en mode lot */}
-                {(examType === 'delf_b1' || examType === 'delf_b2') && (
-                  <div className="bg-white border border-slate-200 p-6 rounded-3xl space-y-3 shadow-sm">
+                {/* Sous-sélecteur DALF C1 en mode lot */}
+                {examType === 'dalf_c1' && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-blue-50/70 border border-blue-200 px-5 py-3.5 rounded-2xl">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-blue-900">Épreuve DALF C1 :</span>
+                      <div className="flex p-0.5 bg-white rounded-xl border border-blue-200">
+                        <button
+                          type="button"
+                          onClick={() => handleC1ExerciseChange('synthese')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${c1Exercise === 'synthese' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-blue-700'}`}
+                        >
+                          Synthèse (/12,5)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleC1ExerciseChange('essai')}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${c1Exercise === 'essai' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-blue-700'}`}
+                        >
+                          Essai argumenté (/12,5)
+                        </button>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-blue-800">
+                      {c1Exercise === 'synthese' ? 'Consigne officielle : 200 à 240 mots' : 'Consigne officielle : 250 mots environ'}
+                    </span>
+                  </div>
+                )}
+
+                {/* Sujet DELF / DALF en mode lot */}
+                {(examType === 'delf_b1' || examType === 'delf_b2' || examType === 'dalf_c1') && (
+                  <div className="bg-white border border-slate-200 p-6 rounded-3xl space-y-4 shadow-sm">
                     <div className="flex justify-between items-center">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-blue-600" />
                         <label className="text-sm font-bold text-slate-800">
-                          Sujet commun de l'épreuve DELF {level} (Optionnel)
+                          Sujet commun de l'épreuve {getExamDisplayName(level)} (Optionnel)
                         </label>
                         <Aide cle="partage_sujetLot" taille={14} />
                       </div>
@@ -3768,6 +3858,38 @@ export default function Home() {
                         <strong>Conseil :</strong> Si toutes les copies traitent du même sujet et qu'il n'est pas imprimé sur la feuille de réponse, écrivez-le ci-dessus. Sinon, laissez vide : l'OCR découvrira le sujet de chaque copie automatiquement.
                       </span>
                     </div>
+                    {examType === 'dalf_c1' && isC1Synthese(level) && (
+                      <div className="space-y-2 pt-2 border-t border-slate-100">
+                        <div className="flex justify-between items-center">
+                          <label className="text-sm font-bold text-slate-800">Dossier de textes sources commun (optionnel)</label>
+                          <div className="flex items-center gap-2">
+                            {c1SourceDossier && c1SourceDossier.trim() !== batchC1SourceDossier.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => setBatchC1SourceDossier(c1SourceDossier)}
+                                className="px-2.5 py-1 text-[11px] bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-lg font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" />
+                                Reprendre dossier du mode unique
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setBatchC1SourceDossier("")}
+                              className="text-[10px] text-slate-400 hover:text-red-500 font-bold uppercase tracking-widest flex items-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3"/> Reset
+                            </button>
+                          </div>
+                        </div>
+                        <textarea
+                          value={batchC1SourceDossier}
+                          onChange={e => setBatchC1SourceDossier(e.target.value)}
+                          className="w-full border border-slate-200 p-4 rounded-2xl text-sm bg-slate-50 shadow-inner resize-y h-28 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                          placeholder="Collez ici les textes du dossier source si vous souhaitez que le correcteur vérifie la fidélité aux idées sources sur tout le lot..."
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -4010,7 +4132,15 @@ export default function Home() {
           <ExternalSupervisionModal
             mode={externalMode}
             tasks={externalTasks}
-            config={{ level, language, gradingMode, nativeLanguage }}
+            config={{
+              level,
+              language,
+              gradingMode,
+              nativeLanguage,
+              corpusText: isC1Synthese(level)
+                ? ((externalContext === 'batch' ? batchC1SourceDossier : c1SourceDossier).trim() || undefined)
+                : undefined
+            }}
             examType={examType}
             examConfig={estDelf(examType) ? undefined : buildExamConfig(externalContext === 'batch' ? batchSubject : subject)}
             firstProviderLabel={getFriendlyModelName(evalModel)}

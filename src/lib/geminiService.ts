@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { buildEvalSystemPrompt, buildSupervisorPrompt, buildEvalUserPrompt, buildSupervisorUserPrompt, buildLoopVerificationPrompt, computeJuryResult, sanitizeScores, sanitizeHallucinations, safeParseJson, cleanEvalForPrompt, buildArbiterSystemPrompt, buildArbiterUserPrompt, getCriteriaKeys, getOcrPrompt } from './promptUtils';
+import { buildEvalSystemPrompt, buildSupervisorPrompt, buildEvalUserPrompt, buildSupervisorUserPrompt, buildLoopVerificationPrompt, computeJuryResult, sanitizeScores, sanitizeHallucinations, safeParseJson, cleanEvalForPrompt, buildArbiterSystemPrompt, buildArbiterUserPrompt, getCriteriaKeys, getOcrPrompt, getMaxGlobalScore } from './promptUtils';
 import { finalizeArbiter } from './externalSupervision';
 import { getFriendlyModelName } from './modelNames';
 import { buildDictationSystemPrompt, buildDictationUserPrompt, getDictationOcrPrompt } from './dicteeEngine';
@@ -62,6 +62,8 @@ export interface CorrectionResult {
   ocrAlerts?: string[];
   fallbackNotice?: string;
   modelUsed?: string;
+  level?: string;
+  maxScore?: number;
 }
 
 export function getResponseSchema(level?: string) {
@@ -515,13 +517,14 @@ export async function evaluateProduction(
   language: string = 'FR',
   temperature: number = 0.15,
   evalModel: string = 'gemini-4-hydrogen',
-  level: 'B1' | 'B2' = 'B2',
+  level: string = 'B2',
   ocrModel: string = 'gemini-4-hydrogen',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   useDoubleEval: boolean = false,
   gradingMode: 'detailed' | 'delf' = 'delf',
-  nativeLanguage?: string
+  nativeLanguage?: string,
+  corpusText?: string
 ): Promise<CorrectionResult> {
   let studentTranscription = content.text || "";
   let ocrName = null;
@@ -535,7 +538,7 @@ export async function evaluateProduction(
   const targetModel = resolveGeminiModel(evalModel);
 
   const systemInstruction = buildEvalSystemPrompt(level, language, gradingMode, nativeLanguage);
-  const evalPrompt = buildEvalUserPrompt(subject, studentTranscription, language);
+  const evalPrompt = buildEvalUserPrompt(subject, studentTranscription, language, false, level, corpusText);
 
   const result1 = await runWithGeminiModelFallback(targetModel, async (activeModel, apiKey) => {
     const ai = new GoogleGenAI({ apiKey });
@@ -556,6 +559,8 @@ export async function evaluateProduction(
     return sanitizeScores(sanitizeHallucinations(parsed, language), gradingMode, level);
   }, apiKeys, onKeySelected);
 
+  result1.level = level;
+  result1.maxScore = getMaxGlobalScore(level);
   if (ocrName) result1.studentName = ocrName;
   if (ocrEmail) result1.studentEmail = ocrEmail;
 
@@ -563,7 +568,7 @@ export async function evaluateProduction(
     return result1;
   }
 
-  return superviseEvaluation(result1, studentTranscription, subject, language, temperature, evalModel, level, apiKeys, onKeySelected, gradingMode, nativeLanguage);
+  return superviseEvaluation(result1, studentTranscription, subject, language, temperature, evalModel, level, apiKeys, onKeySelected, gradingMode, nativeLanguage, corpusText);
 }
 
 export async function superviseEvaluation(
@@ -577,13 +582,14 @@ export async function superviseEvaluation(
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   gradingMode: 'detailed' | 'delf' = 'delf',
-  nativeLanguage?: string
+  nativeLanguage?: string,
+  corpusText?: string
 ): Promise<CorrectionResult> {
   const targetModel = resolveGeminiModel(evalModel);
   
   const cleanResult1 = sanitizeScores(result1, gradingMode, level);
   const supervisorInstruction = buildSupervisorPrompt(level, language, gradingMode, nativeLanguage);
-  const superPrompt = buildSupervisorUserPrompt(subject, studentTranscription, cleanResult1, language);
+  const superPrompt = buildSupervisorUserPrompt(subject, studentTranscription, cleanResult1, language, level, corpusText);
 
   const result2 = await runWithGeminiModelFallback(targetModel, async (activeModel, apiKey) => {
     const ai = new GoogleGenAI({ apiKey });
@@ -607,7 +613,7 @@ export async function superviseEvaluation(
   // ── LOOP ENGINEERING : passe de vérification sur le JSON brut de l'Eval 2 ──
   const actualSupervisorModel = result2.modelUsed || targetModel;
   try {
-    const verifyPrompt = buildLoopVerificationPrompt(language);
+    const verifyPrompt = buildLoopVerificationPrompt(language, level);
     const verifyInput  = JSON.stringify(result2);
     const verifiedResult = await runWithGeminiModelFallback(
       actualSupervisorModel,

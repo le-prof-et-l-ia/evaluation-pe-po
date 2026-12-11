@@ -74,7 +74,7 @@ export const AIDE_PARTAGE = {
   partage_bareme: {
     titre: "Barème",
     texte: [
-      "« DELF (0, 1, 3, 5) » : chaque critère reçoit une note par paliers, comme dans la grille officielle.",
+      "Mode officiel : chaque critère reçoit une note par paliers selon la grille réglementaire (DELF B1/B2 ou DALF C1).",
       "« Détaillée (0.5) » : les notes peuvent avoir des demi-points, pour une évaluation plus fine.",
     ],
   },
@@ -106,7 +106,7 @@ export const AIDE_PARTAGE = {
     titre: "Sujet de l'épreuve",
     texte: [
       "Collez la consigne que l'élève devait traiter. L'IA s'en sert pour juger si la production répond au sujet.",
-      "Il est obligatoire pour un DELF B1 ou B2. « Reset » vide le champ.",
+      "Il est obligatoire pour le DELF B1/B2 et le DALF C1. « Reset » vide le champ.",
     ],
   },
   partage_chargerBilan: {
@@ -202,7 +202,7 @@ export const AIDE_PARTAGE = {
     texte: [
       "Fait relire les copies évaluées du lot par un second évaluateur. Sa note remplace la première, mais la comparaison reste consultable.",
       "Les copies déjà double-évaluées sont ignorées. Si vous avez ajusté des notes à la main, une confirmation vous est demandée, car elles seront remplacées.",
-      "Réservée au DELF : les autres épreuves n'ont pas de seconde évaluation.",
+      "Réservée aux épreuves DELF B1/B2 et DALF C1 : les autres épreuves n'ont pas de seconde évaluation.",
     ],
   },
   partage_pauseStop: {
@@ -273,7 +273,7 @@ export const AIDE_PARTAGE = {
     texte: [
       "Fait relire cette copie par un second évaluateur, qui peut changer la note. La fiche est remplacée.",
       "« Diff. double éval. » montre ce que la seconde évaluation a modifié.",
-      "Réservée au DELF.",
+      "Réservée au DELF et au DALF.",
     ],
   },
   partage_garderSimple: {

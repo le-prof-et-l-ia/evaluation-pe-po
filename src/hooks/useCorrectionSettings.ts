@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { usePersistentState, usePersistentRawState, usePersistentBoolean } from "./usePersistentState";
 import { ExamType, DictationPenaltyConfig, DEFAULT_DICTATION_PENALTIES } from "@/lib/customExamTypes";
 
-export type Level = "B1" | "B2";
+export type Level = "B1" | "B2" | "C1" | "C1_SYNTHESE" | "C1_ESSAI";
+export type C1Exercise = "synthese" | "essai";
 export type FeedbackLanguage = "FR" | "VN" | "CZ" | "TW" | "EN";
 export type KeyMode = "free_only" | "paid_only" | "both";
 export type GradingMode = "detailed" | "delf";
@@ -99,7 +100,14 @@ function useEmailTemplate(level: Level, signature: string = "L'équipe pédagogi
       /* stockage indisponible */
     }
 
-    const defaultSubject = `Votre bilan de ${typeLabel} DELF ${level}`;
+    const examLabel = level === "C1_SYNTHESE"
+      ? "DALF C1 — Synthèse"
+      : level === "C1_ESSAI"
+        ? "DALF C1 — Essai"
+        : level === "C1"
+          ? "DALF C1"
+          : `DELF ${level}`;
+    const defaultSubject = `Votre bilan de ${typeLabel} ${examLabel}`;
     setEmailSubject(savedSubject || defaultSubject);
     setEmailBody(
       savedBody ||
@@ -207,8 +215,11 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
   const examTypeKey = section === "po" ? "delf_po_exam_type" : "delf_exam_type";
   const [examType, setExamType] = usePersistentRawState<ExamType>(
     examTypeKey,
-    level === "B1" ? "delf_b1" : "delf_b2"
+    level === "B1" ? "delf_b1" : level.startsWith("C1") ? "dalf_c1" : "delf_b2"
   );
+  const [c1Exercise, setC1Exercise] = usePersistentRawState<C1Exercise>("delf_pe_c1_exercise", "synthese");
+  const [c1SourceDossier, setC1SourceDossier] = usePersistentRawState<string>("delf_pe_c1_dossier", "");
+  const [batchC1SourceDossier, setBatchC1SourceDossier] = usePersistentRawState<string>("delf_pe_batch_c1_dossier", "");
 
   // ── Paramètres d'épreuves personnalisées ──────────────────────────────────
   const [customMaxScore, setCustomMaxScore] = usePersistentState<number>(`delf_${section}_custom_max_score`, 10);
@@ -233,7 +244,7 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
   const [customInstructions, setCustomInstructions] = usePersistentRawState<string>(`delf_${section}_custom_instructions`, "");
 
   /**
-   * Changement de type d'épreuve : adapte automatiquement le niveau DELF sous-jacent
+   * Changement de type d'épreuve : adapte automatiquement le niveau DELF/DALF sous-jacent
    * tout en conservant la configuration des modèles (le choix Léger / Lourd n'est pas écrasé).
    */
   const handleExamTypeChange = (newType: ExamType) => {
@@ -242,6 +253,12 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
       setLevel("B1");
     } else if (newType === "delf_b2") {
       setLevel("B2");
+    } else if (newType === "dalf_c1") {
+      if (section === "po") {
+        setLevel("C1");
+      } else {
+        setLevel(c1Exercise === "essai" ? "C1_ESSAI" : "C1_SYNTHESE");
+      }
     } else if (newType === "composition") {
       // Pour une composition, le barème standard français est sur 20 points
       if (customMaxScore === 10) {
@@ -251,17 +268,39 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
     // Le choix de modèle (Léger / Lourd) de l'utilisateur est conservé.
   };
 
+  const handleC1ExerciseChange = (ex: C1Exercise) => {
+    setC1Exercise(ex);
+    if (section === "pe" && examType === "dalf_c1") {
+      setLevel(ex === "essai" ? "C1_ESSAI" : "C1_SYNTHESE");
+    }
+  };
+
   /**
    * Changement de niveau : ne modifie pas les modèles choisis par l'utilisateur.
    */
   const handleLevelChange = (newLevel: Level) => {
     setLevel(newLevel);
-    setExamType(newLevel === "B1" ? "delf_b1" : "delf_b2");
+    if (newLevel === "B1") {
+      setExamType("delf_b1");
+    } else if (newLevel === "B2") {
+      setExamType("delf_b2");
+    } else if (newLevel === "C1_SYNTHESE") {
+      setExamType("dalf_c1");
+      setC1Exercise("synthese");
+    } else if (newLevel === "C1_ESSAI") {
+      setExamType("dalf_c1");
+      setC1Exercise("essai");
+    } else {
+      setExamType("dalf_c1");
+    }
     // Le choix de modèle (Léger / Lourd) de l'utilisateur est conservé.
   };
 
   return {
     examType, setExamType, handleExamTypeChange,
+    c1Exercise, setC1Exercise, handleC1ExerciseChange,
+    c1SourceDossier, setC1SourceDossier,
+    batchC1SourceDossier, setBatchC1SourceDossier,
     customMaxScore, setCustomMaxScore,
     dictationReferenceText, setDictationReferenceText,
     dictationPenalties, setDictationPenalties,

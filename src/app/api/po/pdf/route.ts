@@ -4,6 +4,7 @@ import { EvaluationData } from '@/lib/po/types';
 import fs from 'fs';
 import path from 'path';
 import { sanitizeFilename, timestampSlug, uniqueFilePath } from '@/lib/pathSafety';
+import { getPoExamDisplayName } from '@/lib/po/promptUtils';
 
 function buildBaseName(data: EvaluationData, level: string): string {
   const candidates = [
@@ -19,7 +20,8 @@ function buildBaseName(data: EvaluationData, level: string): string {
     }
   }
 
-  const prefix = `Bilan_DELF_${level || 'B2'}`;
+  const examSlug = getPoExamDisplayName(level || 'B2').replace(/\s+/g, '_');
+  const prefix = `Bilan_${examSlug}`;
   return sanitizeFilename(`${prefix}_${timestampSlug()}`);
 }
 
