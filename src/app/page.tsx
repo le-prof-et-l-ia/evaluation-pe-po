@@ -2702,7 +2702,7 @@ export default function Home() {
                       </div>
                     </div>
                     <span className="text-[11px] font-semibold text-blue-800">
-                      {c1Exercise === 'synthese' ? 'Consigne officielle : 200 à 240 mots (objectivité stricte)' : 'Consigne officielle : 250 mots environ (minimum 125 mots)'}
+                      {c1Exercise === 'synthese' ? 'Consigne officielle : 200 à 240 mots (objectivité stricte)' : 'Consigne officielle : 250 mots minimum'}
                     </span>
                   </div>
                 )}
@@ -3809,7 +3809,7 @@ export default function Home() {
                       </div>
                     </div>
                     <span className="text-[11px] font-semibold text-blue-800">
-                      {c1Exercise === 'synthese' ? 'Consigne officielle : 200 à 240 mots' : 'Consigne officielle : 250 mots environ'}
+                      {c1Exercise === 'synthese' ? 'Consigne officielle : 200 à 240 mots' : 'Consigne officielle : 250 mots minimum'}
                     </span>
                   </div>
                 )}
