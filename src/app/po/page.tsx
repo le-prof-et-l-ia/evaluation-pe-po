@@ -15,6 +15,7 @@ import SubjectGeneratorView from "@/components/po/SubjectGeneratorView";
 import * as XLSX from "xlsx";
 import { getAudioTranscriptionPrompt, getPoExamDisplayName, sanitizeScores, sanitizeHallucinations } from "@/lib/po/promptUtils";
 import ExternalSupervisionModal from "@/components/po/ExternalSupervisionModal";
+import ExternalBatchPreparedModal, { type ExternalBatchPreparedInfo } from "@/components/ExternalBatchPreparedModal";
 import { obtenirEpreuve, evaluationExterneDisponible, doubleEvaluationDisponible, estDelf, AVERTISSEMENT_INTERPRETATION, type ConfigEpreuve } from "@/lib/epreuves/registre";
 import { parseExternalSupervisionResults, escapeControlCharactersInStrings, type ExternalSupervisionTask } from "@/lib/po/externalSupervision";
 import { getFriendlyModelName } from "@/lib/modelNames";
@@ -171,6 +172,7 @@ export default function Home() {
     signature, setSignature,
   } = useCorrectionSettings("po");
   const [isExternalBatchLoading, setIsExternalBatchLoading] = useState(false);
+  const [externalBatchPreparedInfo, setExternalBatchPreparedInfo] = useState<ExternalBatchPreparedInfo | null>(null);
   // Type de la dernière préparation « Automatisation externe » : l'import cherche les livrables correspondants.
   const [lastExternalTaskType, setLastExternalTaskType] = usePersistentState<'ocr' | 'eval'>('po_lastExternalTaskType', 'eval');
   // Double évaluation externe (Claude sans clé) : modale + contexte.
@@ -833,7 +835,14 @@ export default function Home() {
       if (!res.ok) throw new Error(data.error || "Erreur lors de la préparation.");
       showToast(`Dossier d'échange préparé (${data.totalItems} fichiers).`, "Automatisation Externe");
       if (taskType === 'ocr' || taskType === 'eval') setLastExternalTaskType(taskType);
-      alert(` Dossier d'échange préparé pour Claude / ChatGPT Desktop !\n\nEmplacement : ${data.exchangeFolder}\nFichier de consignes : ${data.instructionsPath}\n\n1. Ouvrez l'application IA de bureau (Claude ou ChatGPT avec accès disque local).\n2. Donnez-lui le fichier CONSIGNES.md (ou glissez le dossier).\n3. L'IA produira les livrables dans le sous-dossier 'livrables'.\n4. Une fois terminé, cliquez sur "Importer livrables externes".`);
+      setExternalBatchPreparedInfo({
+        taskType,
+        section: 'po',
+        exchangeFolder: data.exchangeFolder,
+        instructionsPath: data.instructionsPath,
+        livrablesDir: data.livrablesDir,
+        totalItems: data.totalItems,
+      });
     } catch (err: any) {
       alert(`Erreur : ${err.message || 'Impossible de préparer le lot externe'}`);
     } finally {
@@ -4625,6 +4634,16 @@ ${transcriptionPart2}
             outputFolder={outputFolder}
             onApply={handleApplyExternalSupervision}
             onClose={() => setExternalModalOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modale de récapitulatif copiable après préparation du dossier d'échange */}
+      <AnimatePresence>
+        {externalBatchPreparedInfo && (
+          <ExternalBatchPreparedModal
+            info={externalBatchPreparedInfo}
+            onClose={() => setExternalBatchPreparedInfo(null)}
           />
         )}
       </AnimatePresence>
