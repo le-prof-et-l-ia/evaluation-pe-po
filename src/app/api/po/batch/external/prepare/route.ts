@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       items,
       examType,
       examConfig,
-      config: config || { level: 'B2', language: 'FR', notationType: 'detailed' }
+      config: config || { level: 'B2', language: 'FR', notationType: 'delf' }
     });
 
     return NextResponse.json(result);

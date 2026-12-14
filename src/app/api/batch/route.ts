@@ -11,6 +11,10 @@ import nodemailer from 'nodemailer';
 // Formats de copie lus par le lot (PDF, images, texte).
 const COPY_EXTENSIONS = ['.pdf', '.jpg', '.jpeg', '.png', '.txt'];
 const isCopyFile = (f: string) => COPY_EXTENSIONS.includes(path.extname(f).toLowerCase());
+// Formats acceptés pour le mode lot externe (une IA de bureau lit aussi les documents Word).
+const EXTERNAL_COPY_EXTENSIONS = [...COPY_EXTENSIONS, '.docx', '.doc'];
+const isExternalCopyFile = (f: string) =>
+  !f.startsWith('~$') && EXTERNAL_COPY_EXTENSIONS.includes(path.extname(f).toLowerCase());
 
 export async function POST(req: Request) {
   try {
@@ -344,7 +348,7 @@ export async function GET(req: Request) {
           return false;
         }
       });
-    return Response.json({ files: files.filter(isCopyFile), ignored: files.filter(f => !isCopyFile(f)) });
+    return Response.json({ files: files.filter(isExternalCopyFile), ignored: files.filter(f => !isExternalCopyFile(f)) });
   } catch (err: any) {
     return Response.json({ error: err.message }, { status: 500 });
   }

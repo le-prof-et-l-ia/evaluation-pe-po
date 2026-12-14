@@ -9,6 +9,8 @@ import {
   getCriteriaKeys,
   getExamDisplayName,
   getMaxGlobalScore,
+  getGradingModeInstruction,
+  getGradingModeShortCheck,
   safeParseJson,
 } from './promptUtils';
 import {
@@ -86,12 +88,14 @@ export async function prepareBatchExternalPackage(params: PrepareBatchExternalPa
   let instructionsMd = '';
 
   if (taskType === 'ocr') {
-    const ocrGuidelines = isDictationOcr ? getDictationOcrPrompt() : getOcrPrompt(config.level, config.nativeLanguage);
-    instructionsMd = `# 📄 Instructions d'OCR Externe — ${examTitle}
-Total de copies à transcrire : ${items.length}
+    const ocrGuidelines = isDictationOcr ? getDictationOcrPrompt(true) : getOcrPrompt(config.level, config.nativeLanguage, 'external-batch');
+    instructionsMd = `# 📄 Instructions d'OCR et d'extraction externe — ${examTitle}
+Total de copies à traiter : ${items.length}
 
 Tu es l'agent IA de bureau (Claude / ChatGPT Desktop). Tu as accès aux fichiers sur cet ordinateur.
-Ta mission est de transcrire fidèlement les copies manuscrites répertoriées ci-dessous, en respectant scrupuleusement les consignes d'OCR officielles.
+Ta mission est de transcrire ou d'extraire fidèlement le texte des copies répertoriées ci-dessous, en respectant scrupuleusement les consignes officielles.
+
+**Nature des fichiers :** les copies du dossier peuvent être des **documents manuscrits** (images, PDF scannés) ou des **documents numériques / dactylographiés** (PDF texte, impressions de courriels, documents Word \`.docx\`/\`.doc\`, fichiers \`.txt\`). Adapte ta méthode à chaque fichier : extrais directement le texte intégré lorsqu'il est sélectionnable (PDF texte, Word, \`.txt\`) sans lancer d'OCR visuel, et réserve la transcription OCR visuelle aux images et PDF scannés.
 
 ## 📌 Consignes officielles de transcription
 ${ocrGuidelines}
@@ -112,12 +116,14 @@ Format JSON attendu (\`<nom_du_fichier>.ocr.json\`) :
   "file": "<nom_du_fichier_d_origine>",
   "studentName": "<Nom détecté ou null>",
   "studentEmail": "<Email détecté ou null>",
-  "transcription": "<Texte intégral fidèlement transcrit>",
+  "transcription": "<Texte intégral fidèlement transcrit ou extrait>",
   "ocrAlerts": []
 }
 \`\`\`
 
-*(Alternative : tu peux aussi créer un unique fichier consolidé \`${path.join(livrablesDir, 'resultats_ocr.json')}\` contenant un tableau de ces objets).*
+*(Pour un document numérique extrait sans incertitude de lecture, laisse \`"ocrAlerts": []\`.)*
+
+*(Alternative : tu peux créer un unique fichier consolidé \`${path.join(livrablesDir, 'resultats_ocr.json')}\` contenant un tableau de ces objets. Choisis un seul mode de livraison — fichiers individuels **ou** fichier consolidé — pas les deux.)*
 `;
   } else if (taskType === 'eval' && horsDelf) {
     // Épreuve hors DELF : consignes et format de réponse propres à l'épreuve, documents de référence une seule fois.
@@ -129,6 +135,8 @@ Format JSON attendu (\`<nom_du_fichier>.ocr.json\`) :
 Total de copies à évaluer : ${items.length}
 
 Tu es l'EXAMINATEUR INITIAL officiel. Tu dois évaluer chacune des copies listées ci-dessous en appliquant la grille et les consignes de notation.
+
+${getGradingModeInstruction(config.level, config.gradingMode)}
 
 ## 📌 Grille et consignes de notation
 ${systemPrompt}${corpusSection}
@@ -153,6 +161,8 @@ Pour chaque copie ci-dessus, analyse le texte et génère un rapport d'évaluati
 
 Nom du fichier attendu :
 \`<nom_copie>.eval.json\`
+
+- **Rappel barème \`criteriaScores\`** : ${getGradingModeShortCheck(config.level, config.gradingMode)}
 
 Schéma JSON attendu :
 \`\`\`json
@@ -184,6 +194,8 @@ Total de copies à superviser : ${items.length}
 Tu es la DOUBLE ÉVALUATION (examinateur superviseur d'autorité). Tu dois analyser chaque copie et l'évaluation du 1er examinateur, rectifier les erreurs et produire le rapport officiel final.
 **RÈGLE D'OR :** Tes notes et ton rapport font autorité et seront retenus pour le bilan de l'élève. L'application compare automatiquement ton rapport avec le 1er examinateur pour l'audit du correcteur.
 
+${getGradingModeInstruction(config.level, config.gradingMode)}
+
 ## 📌 Consignes du Superviseur
 ${neutralizeExternalPrompt(supervisorPrompt)}${corpusSection}
 
@@ -211,6 +223,8 @@ Pour chaque copie ci-dessus, analyse la copie et le 1er rapport, puis dépose to
 
 Nom du fichier attendu :
 \`<nom_copie>.supervision.json\`
+
+- **Rappel barème \`criteriaScores\`** : ${getGradingModeShortCheck(config.level, config.gradingMode)}
 
 Schéma JSON attendu :
 \`\`\`json

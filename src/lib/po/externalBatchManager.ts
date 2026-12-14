@@ -5,6 +5,8 @@ import {
   buildSupervisorPrompt,
   getAudioTranscriptionPrompt,
   getPoExamDisplayName,
+  getPoNotationInstruction,
+  getPoNotationShortCheck,
   safeParseJson,
 } from './promptUtils';
 import {
@@ -123,6 +125,8 @@ Total de prestations à évaluer : ${items.length}
 
 Tu es l'EXAMINATEUR INITIAL officiel. Tu dois évaluer chacune des prestations listées ci-dessous en appliquant la grille et les consignes de notation.
 
+${getPoNotationInstruction(config.level, config.notationType)}
+
 ## 📌 Grille et consignes de notation
 ${systemPrompt}
 
@@ -145,6 +149,8 @@ Pour chaque prestation ci-dessus, analyse la transcription et génère un rappor
 
 Nom du fichier attendu :
 \`<nom_prestation>.eval.json\`
+
+- **Rappel barème \`criteriaScores\`** : ${getPoNotationShortCheck(config.level, config.notationType)}
 
 Schéma JSON attendu :
 \`\`\`json
@@ -177,6 +183,8 @@ Total de prestations à superviser : ${items.length}
 Tu es la DOUBLE ÉVALUATION (examinateur superviseur d'autorité). Tu dois analyser chaque transcription et l'évaluation du 1er examinateur, rectifier les erreurs et produire le rapport officiel final.
 **RÈGLE D'OR :** Tes notes et ton rapport font autorité et seront retenus pour le bilan de l'élève. L'application compare automatiquement ton rapport avec le 1er examinateur pour l'audit du correcteur.
 
+${getPoNotationInstruction(config.level, config.notationType)}
+
 ## 📌 Consignes du Superviseur
 ${neutralizeExternalPrompt(supervisorPrompt)}
 
@@ -204,6 +212,8 @@ Pour chaque prestation ci-dessus, analyse la prestation et le 1er rapport, puis 
 
 Nom du fichier attendu :
 \`<nom_prestation>.supervision.json\`
+
+- **Rappel barème \`criteriaScores\`** : ${getPoNotationShortCheck(config.level, config.notationType)}
 
 Schéma JSON attendu :
 \`\`\`json

@@ -336,6 +336,42 @@ function getOfficialScaleSummary(level: string): string {
   return `En mode officiel DELF, seules les notes 0, 1, 3 et 5 sont autorisées pour chaque critère. Tu ne dois attribuer AUCUNE autre note intermédiaire (comme 2 ou 4) ni demi-point.`;
 }
 
+function getDetailedScaleSummary(level: string): string {
+  if (isC1Synthese(level)) {
+    return `En mode détaillé (DALF C1 Synthèse sur 12,5 points), tu peux attribuer des notes par paliers de 0,5 point dans la limite du maximum de chaque critère : "longueur" (0 ou 0,5), "objectivite" (0 à 1,5), "realisation" (0 à 2,5), "coherence" (0 à 2,5), "lexique" (0 à 3), "morphosyntaxe" (0 à 2,5).`;
+  }
+  if (isC1Essai(level)) {
+    return `En mode détaillé (DALF C1 Essai sur 12,5 points), tu peux attribuer des notes par paliers de 0,5 point de 0 à 2,5 pour chacun des 5 critères : [0, 0.5, 1, 1.5, 2, 2.5].`;
+  }
+  return `En mode détaillé (DELF sur 25 points), chaque critère (sur 5) peut être noté par paliers de 0,5 point : [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]. Utilise les descripteurs de la grille comme repères tout en exploitant les demi-points lorsque la copie se situe entre deux paliers.`;
+}
+
+export function getGradingModeInstruction(level: string, gradingMode: 'detailed' | 'delf'): string {
+  if (gradingMode === 'delf') {
+    return `⚠️ TYPE DE NOTATION ET BARÈME (OBLIGATOIRE) : Mode officiel ${getExamDisplayName(level)} (simple).\n${getOfficialScaleSummary(level)}`;
+  }
+  return `⚠️ TYPE DE NOTATION ET BARÈME (OBLIGATOIRE) : Mode détaillé par paliers de 0,5 point (${getExamDisplayName(level)}).\n${getDetailedScaleSummary(level)}`;
+}
+
+export function getGradingModeShortCheck(level: string, gradingMode: 'detailed' | 'delf'): string {
+  if (gradingMode === 'delf') {
+    if (isC1Synthese(level)) {
+      return `Chaque note dans criteriaScores appartient-elle strictement aux paliers officiels DALF C1 Synthèse (longueur [0, 0.5], objectivite [0, 0.5, 1, 1.5], realisation/coherence/morphosyntaxe [0, 1, 1.5, 2.5], lexique [0, 1, 2, 3]) ?`;
+    }
+    if (isC1Essai(level)) {
+      return `Chaque note dans criteriaScores appartient-elle strictement aux paliers officiels DALF C1 Essai [0, 0.5, 1.5, 2.5] (aucune note comme 1 ou 2) ?`;
+    }
+    return `Chaque note dans criteriaScores appartient-elle strictement aux paliers officiels DELF [0, 1, 3, 5] (aucun 2, aucun 4 et aucun demi-point) ?`;
+  }
+  if (isC1Synthese(level)) {
+    return `Chaque note dans criteriaScores respecte-t-elle le mode détaillé par paliers de 0,5 point dans la limite de chaque critère (longueur /0,5, objectivite /1,5, realisation/coherence/morphosyntaxe /2,5, lexique /3) ?`;
+  }
+  if (isC1Essai(level)) {
+    return `Chaque note dans criteriaScores respecte-t-elle le mode détaillé par paliers de 0,5 point de 0 à 2,5 [0, 0.5, 1, 1.5, 2, 2.5] ?`;
+  }
+  return `Chaque note dans criteriaScores respecte-t-elle le mode détaillé par paliers de 0,5 point de 0 à 5 [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] ?`;
+}
+
 function buildDalfC1GridAndPrinciples(level: string, gradingMode: 'detailed' | 'delf'): string {
   if (isC1Synthese(level)) {
     return `═══════════════════════════════════════════
@@ -509,48 +545,38 @@ export function buildEvalSystemPrompt(level: string, language: string, gradingMo
 Chaque critère est noté de 0 à 5. Utilise STRICTEMENT ces descripteurs pour attribuer tes notes. ${gradingMode === 'delf' ? 'En mode officiel DELF, seules les notes 0, 1, 3 et 5 sont autorisées pour chaque critère. Tu ne dois attribuer AUCUNE autre note intermédiaire (comme 2 ou 4) ni demi-point.' : 'En mode détaillé, les notes peuvent être attribuées par paliers de 0.5 point.'}
 
 ▸ RÉALISATION DE LA CONSIGNE (realisation) :
-  5 = (Niveau Maîtrise / Excellence) : Respecte parfaitement la consigne, le format et le genre attendus (lettre formelle, article de revue, courriel, essai argumenté...). Argumentation riche, hiérarchisée et approfondie, solutions étayées et réalistes, prise de position ferme et articulée. Longueur adéquate (aucun plafond : le dépassement est pleinement admis et valorisé). Tous les points traités avec pertinence et développement soutenu.
-  4 = Respecte la consigne et le genre. Longueur acceptable. La plupart des points traités.
-  3 = (Niveau Acquis / Suffisant - Standard B2) : Respecte globalement la consigne et le genre demandé. Développe une argumentation compréhensible avec des idées d'ensemble correctes, mais les arguments restent généraux ou énumératifs, les solutions ou propositions manquent d'approfondissement ou d'analyse critique, ou la conclusion reste hésitante. Longueur convenable.
-  2 = Consigne partiellement respectée. Plusieurs aspects manquants ou format inadapté.
+  5 = (Niveau Maîtrise / Excellence) : Respecte parfaitement la consigne, le format et le genre attendus (lettre formelle, article de revue, courriel, essai argumenté...). Argumentation riche, hiérarchisée et approfondie, solutions étayées et réalistes, prise de position ferme et articulée. Longueur adéquate (aucun plafond : le dépassement est pleinement admis et valorisé). Tous les points traités avec pertinence et développement soutenu.${gradingMode === 'detailed' ? '\n  4 = Respecte la consigne et le genre. Longueur acceptable. La plupart des points traités.' : ''}
+  3 = (Niveau Acquis / Suffisant - Standard B2) : Respecte globalement la consigne et le genre demandé. Développe une argumentation compréhensible avec des idées d'ensemble correctes, mais les arguments restent généraux ou énumératifs, les solutions ou propositions manquent d'approfondissement ou d'analyse critique, ou la conclusion reste hésitante. Longueur convenable.${gradingMode === 'detailed' ? '\n  2 = Consigne partiellement respectée. Plusieurs aspects manquants ou format inadapté.' : ''}
   1 = Genre/format non respecté (ex: lettre administrative rédigée au lieu d'un article de journal demandé) ou consigne très mal respectée. Hors sujet partiel.
   0 = Production hors sujet ou absence de production.
   ⚠️ RÈGLE DE CALIBRATION STRICTE (3/5 vs 5/5) : La note maximale de 5/5 exige une véritable excellence argumentative. Si le candidat traite le sujet mais que ses arguments ou solutions restent simplement énumérés, conventionnels ou peu approfondis, la note réglementaire exacte est 3/5. Il est FORMELLEMENT INTERDIT d'attribuer 5/5 à une copie dont la justification relève que les propositions ou arguments sont peu développés, superficiels ou sans nuance.
 
 ▸ COHÉRENCE ET COHÉSION (coherence) :
-  5 = Texte très bien organisé en paragraphes distincts, progression logique claire sans rupture, connecteurs variés et rigoureusement employés selon leur valeur logique (addition, opposition, cause, conséquence).
-  4 = Texte bien structuré, bonne progression, connecteurs adéquats.
-  3 = Organisation d'ensemble correcte en paragraphes, progression identifiable malgré quelques maladresses de liaison ou d'articulation logique (ex: emploi additif erroné de connecteurs oppositifs).
-  2 = Organisation insuffisante. Enchaînements souvent abrupts ou illogiques.
+  5 = Texte très bien organisé en paragraphes distincts, progression logique claire sans rupture, connecteurs variés et rigoureusement employés selon leur valeur logique (addition, opposition, cause, conséquence).${gradingMode === 'detailed' ? '\n  4 = Texte bien structuré, bonne progression, connecteurs adéquats.' : ''}
+  3 = Organisation d'ensemble correcte en paragraphes, progression identifiable malgré quelques maladresses de liaison ou d'articulation logique (ex: emploi additif erroné de connecteurs oppositifs).${gradingMode === 'detailed' ? '\n  2 = Organisation insuffisante. Enchaînements souvent abrupts ou illogiques.' : ''}
   1 = Texte très décousu. Absence de connecteurs logiques.
   0 = Aucune organisation perceptible.
-  ⚠️ CONNECTEURS ÉLABORÉS B2 / C1 (LISTE NÉGATIVE) : Les mots de liaison basiques de niveau A2/B1 (« tout d'abord », « ensuite », « enfin », « à mon avis », « par exemple », « mais », « parce que ») ne constituent PAS des connecteurs élaborés de niveau B2/C1. Pour atteindre 4 ou 5/5, la copie doit mobiliser des connecteurs logiques nuancés (ex: « force est de constater », « nonobstant », « d'autant plus que », « en revanche », « par conséquent », « quant à », « il n'en demeure pas moins que »).
+  ⚠️ CONNECTEURS ÉLABORÉS B2 / C1 (LISTE NÉGATIVE) : Les mots de liaison basiques de niveau A2/B1 (« tout d'abord », « ensuite », « enfin », « à mon avis », « par exemple », « mais », « parce que ») ne constituent PAS des connecteurs élaborés de niveau B2/C1. Pour atteindre ${gradingMode === 'detailed' ? '4 ou 5/5' : '5/5'}, la copie doit mobiliser des connecteurs logiques nuancés (ex: « force est de constater », « nonobstant », « d'autant plus que », « en revanche », « par conséquent », « quant à », « il n'en demeure pas moins que »).
 
 ▸ ADÉQUATION SOCIOLINGUISTIQUE (sociolinguistique) :
-  5 = Registre parfaitement adapté à la situation d'écriture, formules d'ouverture et de politesse maîtrisées et complètes, ton approprié.
-  4 = Registre bien adapté, quelques légères maladresses.
-  3 = Registre globalement approprié avec des écarts ponctuels (ex: un mot familier isolé comme « boulot » ou une formule finale légèrement déformée) mais la courtoisie et le vouvoiement sont maintenus.
-  2 = Registre souvent inadapté.
+  5 = Registre parfaitement adapté à la situation d'écriture, formules d'ouverture et de politesse maîtrisées et complètes, ton approprié.${gradingMode === 'detailed' ? '\n  4 = Registre bien adapté, quelques légères maladresses.' : ''}
+  3 = Registre globalement approprié avec des écarts ponctuels (ex: un mot familier isolé comme « boulot » ou une formule finale légèrement déformée) mais la courtoisie et le vouvoiement sont maintenus.${gradingMode === 'detailed' ? '\n  2 = Registre souvent inadapté.' : ''}
   1 = Registre très inadapté ou absence totale de prise en compte du destinataire.
   0 = Aucune conscience du registre.
   ⚠️ MODALISATEURS D'OPINION : L'expression du point de vue personnel (« je crois », « selon moi », « à mon avis ») est standard et légitime dans un écrit argumenté DELF B1/B2. Elle ne constitue en aucun cas une faute de registre.
   ⚠️ CLOISONNEMENT STRICT SOCIOLINGUISTIQUE VS RÉALISATION : Ne pénalise JAMAIS en Adéquation sociolinguistique la naïveté d'un raisonnement, la simplicité candide d'un argument (ex: argument factuel du sucre ou de la santé, formulation candide « hier j'ai pensé ») ou la maladresse d'une proposition. Ces aspects relèvent EXCLUSIVEMENT de la pertinence argumentative dans la RÉALISATION DE LA CONSIGNE. Le critère Adéquation sociolinguistique évalue STRICTEMENT ET UNIQUEMENT le registre de langue (formel vs familier), le maintien du vouvoiement, la courtoisie et les formules rituelles de politesse. Si le vouvoiement et la politesse formelle sont respectés sans mot familier, la sociolinguistique ne doit pas être dégradée (attribuer 5/5).
 
 ▸ LEXIQUE / VOCABULAIRE (lexique) :
-  5 = Vocabulaire riche, précis, varié et idiomatique. Utilisation pertinente de collocations, périphrases et nuances.
-  4 = Vocabulaire suffisamment étendu. Quelques imprécisions ponctuelles sans gêne pour la lecture.
-  3 = Vocabulaire courant généralement approprié et suffisamment étendu pour traiter le sujet. La compréhension reste assurée du début à la fin malgré la présence d'impropriétés lexicales, de répétitions ou de maladresses de choix de mots.
-  2 = Vocabulaire très limité et répétitif. Erreurs lexicales fréquentes qui gênent la compréhension.
+  5 = Vocabulaire riche, précis, varié et idiomatique. Utilisation pertinente de collocations, périphrases et nuances.${gradingMode === 'detailed' ? '\n  4 = Vocabulaire suffisamment étendu. Quelques imprécisions ponctuelles sans gêne pour la lecture.' : ''}
+  3 = Vocabulaire courant généralement approprié et suffisamment étendu pour traiter le sujet. La compréhension reste assurée du début à la fin malgré la présence d'impropriétés lexicales, de répétitions ou de maladresses de choix de mots.${gradingMode === 'detailed' ? '\n  2 = Vocabulaire très limité et répétitif. Erreurs lexicales fréquentes qui gênent la compréhension.' : ''}
   1 = Vocabulaire très indigent. Carences lexicales majeures qui entravent la compréhension globale du message.
   0 = Vocabulaire insuffisant pour communiquer.
   ⚠️ FRONTIÈRE ÉTANCHE : Les erreurs d'accord, de prépositions, de déterminants ou de conjugaison relèvent de la MORPHOSYNTAXE. Elles ne doivent JAMAIS faire baisser la note de Lexique. Si le vocabulaire est étendu et compréhensible (ex: présence de termes comme bénévoles, opportunité, approfondir, négocier), attribue au moins 3/5 en Lexique même en présence d'impropriétés.
-  ⚠️ RÈGLE SUR L'ANGLICISME / CODE-SWITCHING : En cas de recours RÉCURRENT à l'anglais ou code-switching RÉPÉTÉ (≥ 2 occurrences distinctes en anglais), la note de Lexique est plafonnée à 2/5 au maximum. ATTENTION : Un mot d'anglais ou anglicisme isolé unique est une maladresse lexicale ordinaire à sanctionner ponctuellement, mais NE DÉCLENCHE PAS de plafonnement automatique.
+  ⚠️ RÈGLE SUR L'ANGLICISME / CODE-SWITCHING : En cas de recours RÉCURRENT à l'anglais ou code-switching RÉPÉTÉ (≥ 2 occurrences distinctes en anglais), la note de Lexique est plafonnée à ${gradingMode === 'detailed' ? '2/5' : '1/5'} au maximum. ATTENTION : Un mot d'anglais ou anglicisme isolé unique est une maladresse lexicale ordinaire à sanctionner ponctuellement, mais NE DÉCLENCHE PAS de plafonnement automatique.
 
 ▸ MORPHOSYNTAXE / GRAMMAIRE (morphosyntaxe) :
-  5 = Bon contrôle grammatical. Structures complexes tentées avec succès. Erreurs rares et non systématiques.
-  4 = Maîtrise correcte des structures de base. Quelques erreurs sur les structures complexes mais la communication reste claire.
-  3 = Structures de base bien maîtrisées (accords simples, conjugaisons courantes). Erreurs sur les structures complexes sans gêner la compréhension.
-  2 = Erreurs fréquentes touchant aussi les structures de base. Compréhension parfois compromise.
+  5 = Bon contrôle grammatical. Structures complexes tentées avec succès. Erreurs rares et non systématiques.${gradingMode === 'detailed' ? '\n  4 = Maîtrise correcte des structures de base. Quelques erreurs sur les structures complexes mais la communication reste claire.' : ''}
+  3 = Structures de base bien maîtrisées (accords simples, conjugaisons courantes). Erreurs sur les structures complexes sans gêner la compréhension.${gradingMode === 'detailed' ? '\n  2 = Erreurs fréquentes touchant aussi les structures de base. Compréhension parfois compromise.' : ''}
   1 = Erreurs très fréquentes sur les structures de base (accords en série, confusion infinitif/participe passé, constructions verbales inexistantes, prépositions omises) obligeant le lecteur à reconstruire le sens.
   0 = Contrôle grammatical insuffisant.
   ⚠️ EXIGENCE B2 : Tu DOIS valoriser l'utilisation correcte et pertinente du futur, des temps du conditionnel (présent/passé) et du subjonctif, ainsi que la production de phrases complexes.
@@ -561,14 +587,14 @@ Chaque critère est noté de 0 à 5. Utilise STRICTEMENT ces descripteurs pour a
 
 1. BIENVEILLANCE CALIBRÉE & LUTTE CONTRE LES BIAIS DE NIVEAU :
    → ${level === 'B1' ? 'CALIBRATION STRICTE B1 : Ne sois PAS indulgent par bienveillance artificielle. Si les structures de base ou le lexique élémentaire sont fausses/indigents, attribue sans hésiter les notes échelons bas (0 ou 1/5). Ne remonte pas la note artificiellement.' : 'CALIBRATION STRICTE B2 : Réserve strictement le 5/5 (et les notes globales ≥ 22/25) à une véritable excellence argumentative et linguistique. Si la copie est structurée et respecte le plan mais que les arguments restent conventionnels, peu approfondis ou énumératifs, la note réglementaire exacte en réalisation est 3/5. Ne confonds pas une copie longue ou formellement structurée avec une argumentation d\'excellence.'}
-   → Une copie avec des erreurs d'accent/orthographe mais une argumentation claire et structurée mérite 4/5 en cohérence et 3/5 minimum en morphosyntaxe.
+   → Une copie avec des erreurs d'accent/orthographe mais une argumentation claire et structurée mérite ${gradingMode === 'detailed' ? '4/5' : '3/5'} en cohérence et 3/5 minimum en morphosyntaxe.
    → Les erreurs ponctuelles (accent, cédille, trait d'union) ne doivent PAS faire baisser la note de plus d'UN point par critère.
 
 2. ALERTE LAXISME MORPHOSYNTAXIQUE (CRITIQUE) : Les modèles IA ont une tendance avérée à surnoter la morphosyntaxe (+0.64 à +1.4 pt par rapport aux examinateurs humains). Effectue une vérification rigoureuse des accords, conjugaisons, modes (subjonctif, conditionnel) et prépositions.
    ⚠️ RÈGLE STRICTE SUR LES STRUCTURES DE BASE (MORPHOSYNTAXE) : Le descripteur 3/5 (ou 2.5/4 en B1) suppose impérativement que les structures simples et de base (accords déterminant-nom, accords sujet-verbe, conjugaisons régulières, prépositions courantes) sont bien maîtrisées et que les erreurs portent sur les seules structures complexes. Si la copie comporte des erreurs récurrentes sur les structures de base (ex: « notre associations », « les livres nous aide », formes verbales inexistantes comme « ont construisent » ou « nous renderons », prépositions de lieu omises), la note de morphosyntaxe NE DOIT PAS DÉPASSER 1/5 (ou 1/4 en B1), même si des subjonctifs ou phrases complexes isolés sont réussis.
    ⚠️ INTERDICTION DES FORMULES D'OUVERTURE CONTRADICTOIRES EN MORPHOSYNTAXE : Si la note attribuée est 1/5 en raison d'erreurs récurrentes sur les bases, il est FORMELLEMENT INTERDIT d'ouvrir la justification par « Les structures de base sont globalement maîtrisées ». Rédige un constat direct et cohérent avec la note (ex: « Les structures grammaticales élémentaires présentent des fragilités récurrentes qui empêchent l'accès aux paliers supérieurs... »).
 
-3. INTERDICTION DE CONTRADICTION NOTE/JUSTIFICATION : Il est STRICTEMENT INTERDIT d'attribuer 5/5 (ou 4/5) à un critère si la justification associée mentionne des "erreurs fréquentes", des "lacunes majeures", des arguments superficiels/peu développés, des solutions énumérées sans analyse de faisabilité ou un "contresens". Inversement, il est interdit d'attribuer 1/5 en lexique si la justification souligne que le vocabulaire est étendu et compréhensible. Si une réserve argumentative substantielle est formulée en Réalisation, la note attribuée doit obligatoirement être le palier intermédiaire (3/5).
+3. INTERDICTION DE CONTRADICTION NOTE/JUSTIFICATION : Il est STRICTEMENT INTERDIT d'attribuer ${gradingMode === 'detailed' ? '5/5 (ou 4/5)' : '5/5'} à un critère si la justification associée mentionne des "erreurs fréquentes", des "lacunes majeures", des arguments superficiels/peu développés, des solutions énumérées sans analyse de faisabilité ou un "contresens". Inversement, il est interdit d'attribuer 1/5 en lexique si la justification souligne que le vocabulaire est étendu et compréhensible. Si une réserve argumentative substantielle est formulée en Réalisation, la note attribuée doit obligatoirement être le palier intermédiaire (3/5).
    ⚠️ EXIGENCE D'ÉTAYAGE DU PALIER 3/5 EN ADÉQUATION SOCIOLINGUISTIQUE : Si tu attribues la note de 3/5 en Adéquation sociolinguistique, ta justification DOIT OBLIGATOIREMENT citer et expliciter le ou les écarts précis de registre, de ton ou de politesse qui empêchent l'attribution de 5/5 (ex: présence d'une injonction directe brutale à l'indicatif « vous nous téléphonez » au lieu d'une formule polie, inclusion crue d'un numéro de téléphone façon petite annonce, emploi oralisé de « Donc » en tête de phrase). Si aucun écart de registre n'est relevé, la note ne peut être dégradée à 3/5.
 
 4. VÉRACITÉ DES CITATIONS & ÉTAYAGE OBLIGATOIRE (CRITIQUE) :
@@ -693,7 +719,7 @@ Seuls 'original' et 'correction' dans errorsTable restent en français (langue d
 1. AUCUNE MENTION DE NOTE DANS AUCUN TEXTE (CRITIQUE) : Ne mentionne JAMAIS de notes chiffrées, de fractions, de barèmes ou de conclusions de délibération (comme "3/5", "4/5", "5/5", "15/25", "21/25", "21 / 25", "décision : 5/5", "note de 3", "La note est donc de 3/5", "D'où une note de 3/5", "Ce qui justifie la note de 1/5") dans AUCUNE zone de texte libre (justifications, advices, brouillons). Tes justifications doivent se terminer directement sur ton analyse qualitative sans JAMAIS ajouter de phrase finale de conclusion rappelant ou chiffrant la note. Les notes sont uniquement renseignées dans les champs numériques dédiés (criteriaScores, globalScore) car elles peuvent être éditées par le correcteur humain.
 2. PAS DE FORMATAGE MARKDOWN NI DE LIENS/URLS HYPERTEXTES : N'utilise AUCUN caractère de formatage markdown (comme **, *, _, __, ###, etc.) et AUCUN LIEN Markdown ou adresse URL web (ex: pas de format [texte](http...) ni d'adresses internet) dans AUCUN champ textuel (brouillons, justifications, advices, ou règles du tableau d'erreurs). Le bilan d'évaluation est un document imprimable autonome : rédige tout en texte brut simple, sans astérisques, sans balises de mise en forme et sans hyperliens.
 ${getRule3Instruction(language)}
-${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE UNIQUE : ${getOfficialScaleSummary(level)}` : ''}
+${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE UNIQUE : ${getOfficialScaleSummary(level)}` : `4. NOTATION DÉTAILLÉE (PALIERS DE 0,5 POINT) : ${getDetailedScaleSummary(level)}`}
 ${getPoliteFormInstruction(language)}
 6. CONTENU DES BROUILLONS OBLIGATOIRE : Les champs 'brouillon_phase1_audit' et 'brouillon_phase2_analyse' doivent être obligatoirement rédigés dans la langue du rapport (Français par défaut) et contenir ton véritable travail d'audit linguistique structuré et d'analyse qualitative. Il est strictement interdit d'y inclure des notes chiffrées ou fractions de note (ex: "Décision: 5/5"), ou d'y écrire des messages types de log/validation technique en anglais.
 7. OBLIGATION STRICTE DES ${criteriaKeysList.length} CRITÈRES DÉTAILLÉS SANS AUCUN CHAMP VIDE (CRITIQUE) : Tu DOIS obligatoirement et impérativement renseigner chacune des ${criteriaKeysList.length} clés exactes (${criteriaKeysList.map(k => `"${k}"`).join(', ')}) dans "criteriaScores", "justifications" ET "advices". Aucun critère ne doit être omis, fusionné, renommé ou laissé vide ("" ou null). Chaque critère doit obligatoirement comporter sa propre justification argumentée et substantielle (avec au moins 1 à 2 citations textuelles de la copie entre guillemets) et ses propres conseils pédagogiques individualisés.
@@ -768,6 +794,11 @@ Tu dois analyser la production de l'étudiant ET relire attentivement le rapport
 ${getLanguageInstruction(language)}
 ${language !== 'FR' ? `\n⚠️ AVERTISSEMENT CRITIQUE DE LANGUE : Bien que la copie soit en français, l'intégralité de tes commentaires (justifications, advices, brouillons, errorsTable.rule) DOIT OBLIGATOIREMENT être rédigée dans la langue demandée ci-dessus. Seules les citations directes et exemples en français tirés de la copie (entre guillemets « ... ») ainsi que 'original' et 'correction' restent en français. INTERDICTION FORMELLE de rédiger le corps des commentaires en français.\n` : ''}
 
+═══════════════════════════════════════════
+📊 TYPE DE NOTATION ET BARÈME (OBLIGATOIRE)
+═══════════════════════════════════════════
+${getGradingModeInstruction(level, gradingMode)}
+
 Tes tâches :
 1. Évaluer la copie de manière indépendante pour former ton propre jugement en effectuant un audit mot à mot structuré en 8 rubriques (Accords, Formes verbales, Rections & prépositions, Syntaxe de la phrase complexe, Orthographe/Élision/Typographie, Lexique & collocations, Registre & formules figées, Prise de risque/Points forts). Chercher notamment les fautes subtiles d'élision (« qu'après »), de majuscules après virgule, de régime de verbes (« aider qqn » COD, « solliciter auprès de ») ou de formules de politesse que le 1er examinateur aurait pu omettre.${(level === 'B2' || isC1) ? `\n   ⚠️ REMARQUE ${isC1 ? 'C1' : 'B2'} : Pour l'évaluation de la morphosyntaxe, tu DOIS valoriser l'utilisation du futur, des temps du conditionnel, du subjonctif ainsi que la bonne maîtrise des phrases complexes.` : ""}${isC1 ? `\n\n${buildDalfC1GridAndPrinciples(level, gradingMode)}` : ''}
 2. Prendre connaissance de l'évaluation du premier examinateur fournie ci-dessous.
@@ -820,7 +851,7 @@ ${getLanguageInstruction(language)}
 1. AUCUNE MENTION DE NOTE DANS AUCUN TEXTE (CRITIQUE) : Ne mentionne JAMAIS de notes chiffrées, de fractions, de barèmes ou de conclusions de délibération (comme "3/5", "4/5", "5/5", "15/25", "21/25", "21 / 25", "décision : 5/5", "note de 3", "La note est donc de 3/5", "D'où une note de 3/5", "Ce qui justifie la note de 1/5") dans AUCUNE zone de texte libre (justifications, advices, brouillons). Tes justifications doivent se terminer directement sur ton analyse qualitative sans JAMAIS ajouter de phrase finale de conclusion rappelant ou chiffrant la note. Les notes sont uniquement renseignées dans les champs numériques dédiés (criteriaScores, globalScore) car elles peuvent être éditées par le correcteur humain.
 2. PAS DE FORMATAGE MARKDOWN NI DE LIENS/URLS HYPERTEXTES : N'utilise AUCUN caractère de formatage markdown (comme **, *, _, __, ###, etc.) et AUCUN LIEN Markdown ou adresse URL web (ex: pas de format [texte](http...) ni d'adresses internet) dans AUCUN champ textuel (brouillons, justifications, advices, ou règles du tableau d'erreurs). Le bilan d'évaluation est un document autonome imprimable : rédige tout en texte brut simple sans astérisques, sans balises de mise en forme et sans hyperliens.
 ${getRule3Instruction(language)}
-${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE UNIQUE : Pour tes propres notes de double évaluation, ${getOfficialScaleSummary(level)}` : ''}
+${gradingMode === 'delf' ? `4. NOTATION OFFICIELLE UNIQUE : Pour tes propres notes de double évaluation, ${getOfficialScaleSummary(level)}` : `4. NOTATION DÉTAILLÉE (PALIERS DE 0,5 POINT) : Pour tes propres notes de double évaluation, ${getDetailedScaleSummary(level)}`}
 ${getPoliteFormInstruction(language)}
 6. CONTENU DES BROUILLONS OBLIGATOIRE ET SANS NOTES CHIFFRÉES : Les champs 'brouillon_phase1_audit' et 'brouillon_phase2_analyse' doivent contenir ton véritable travail d'audit linguistique et d'analyse qualitative sans aucune note chiffrée, ni fraction (ex: "Décision : 5/5" est strictement interdit), ni jargon de double évaluation.
 7. RAPPORT UNIQUE ET DÉFINITIF SANS JARGON DE DOUBLE ÉVALUATION NI MÉTA-DÉBAT (CRITIQUE) : Le candidat ou le lecteur du rapport ne doit jamais voir d'allusion à une double évaluation, à un premier examinateur, à un superviseur ou à un ajustement de note. Dans TOUS les champs textuels (justifications, advices, brouillons, errorsTable.rule), il est STRICTEMENT INTERDIT d'utiliser les termes : "double évaluation", "premier examinateur", "1er examinateur", "autre correcteur", "évaluation précédente/initiale", "note ajustée/modifiée/revue/rehaussée/abaissée", "superviseur", etc., ainsi que toute argumentation polémique réfutant une erreur supposée du premier correcteur. Rédige chaque champ de manière autonome, directe et définitive.
@@ -1312,30 +1343,33 @@ export function computeJuryResult(result1: CorrectionResult, result2: Correction
 export function getOcrPrompt(
   level: string = 'B2',
   nativeLanguage?: string,
-  mode: 'standalone' | 'embedded-handwritten' | 'embedded-copy' = 'standalone',
+  mode: 'standalone' | 'external-batch' | 'embedded-handwritten' | 'embedded-copy' = 'standalone',
 ): string {
-  const embedded = mode !== 'standalone';
+  const isStandalone = mode === 'standalone';
+  const isEmbeddedEval = mode === 'embedded-handwritten' || mode === 'embedded-copy';
   const examTitle = getExamDisplayName(level);
   const filter = mode === 'embedded-copy'
-    ? `CONSIGNE DE FILTRAGE : Transcris uniquement le texte rédigé par l'étudiant, qu'il soit manuscrit ou saisi à l'ordinateur. Écarte l'énoncé, le texte source, les consignes et les en-têtes du formulaire.`
-    : `CONSIGNE DE FILTRAGE : Ne transcris QUE l'écriture manuscrite rédigée par l'étudiant. Ignore absolument tout le texte imprimé en caractères d'imprimerie (police machine), y compris s'il est dans une langue autre que le français (par exemple, des en-têtes pré-imprimés en vietnamien comme "Họ và tên", "SBD", des consignes d'examen, des numéros de pages, ou la marque du papier comme "Clairefontaine" ou "Seyes").`;
+    ? `CONSIGNE DE FILTRAGE : Transcris ou extrais uniquement le texte rédigé par l'étudiant, qu'il soit manuscrit ou saisi à l'ordinateur (PDF texte, document Word, impression de courriel, fichier texte). Écarte l'énoncé, le texte source, les consignes, les en-têtes/pieds de page de formulaire ou de courriel et les éventuels mots d'envoi adressés à l'enseignant.`
+    : `CONSIGNE DE FILTRAGE (selon la nature du document) :
+- Si la copie est MANUSCRITE (photo ou PDF scanné d'une copie écrite à la main) : ne transcris QUE l'écriture manuscrite rédigée par l'étudiant. Ignore absolument tout le texte pré-imprimé en caractères d'imprimerie (police machine), y compris s'il est dans une langue autre que le français (par exemple, des en-têtes pré-imprimés en vietnamien comme "Họ và tên", "SBD", des consignes d'examen, des numéros de pages, ou la marque du papier comme "Clairefontaine" ou "Seyes").
+- Si la copie est NUMÉRIQUE ou DACTYLOGRAPHIÉE (PDF texte, impression de courriel, document Word .docx/.doc, fichier texte, ou capture d'un texte saisi au clavier, sans écriture manuscrite) : extrais directement le texte saisi par l'étudiant (sans OCR visuel lorsque le texte est directement extractible du fichier), en conservant toutes ses fautes telles quelles. Écarte toutefois tout ce qui ne fait pas partie de la production demandée : énoncé, consignes d'examen, en-têtes et pieds de page de courriel (ex. Outlook, Gmail) ou de formulaire, numéros de pages, et éventuels mots d'accompagnement ou d'envoi adressés à l'enseignant hors du texte de la copie.`;
   const identity = mode === 'embedded-copy'
-    ? `CONSIGNE D'IDENTIFICATION : Relève le nom et l'adresse e-mail s'ils sont explicitement présentés comme ceux de l'étudiant sur la copie.`
-    : `CONSIGNE D'IDENTIFICATION ET D'ALERTES : Si le nom, le prénom ou l'adresse e-mail de l'étudiant sont écrits à la main (par exemple dans une zone d'en-tête pré-imprimée comme "Nom :", "Họ và tên :", "SBD :", "Email :", etc.), tu DOIS absolument les extraire.`;
-  let ocrPrompt = `${embedded ? 'Transcris fidèlement le texte de cette copie.' : `Transcris fidèlement ce texte ${examTitle}.`}
+    ? `CONSIGNE D'IDENTIFICATION : Relève le nom et l'adresse e-mail s'ils sont explicitement présentés comme ceux de l'étudiant sur la copie (en-tête, expéditeur de courriel ou signature réelle de l'étudiant).`
+    : `CONSIGNE D'IDENTIFICATION ET D'ALERTES : Relève le nom, le prénom et l'adresse e-mail de l'étudiant lorsqu'ils figurent sur le document — qu'ils soient écrits à la main (zone d'en-tête pré-imprimée comme "Nom :", "Họ và tên :", "SBD :", "Email :") ou saisis numériquement (en-tête du document, expéditeur d'un courriel imprimé, ou signature si le nom réel de l'étudiant y figure). Si la production est signée sous un personnage fictif (imposé ou inventé pour la tâche), privilégie l'identité réelle de l'étudiant (en-tête ou expéditeur du courriel).`;
+  let ocrPrompt = `${isEmbeddedEval ? 'Transcris ou extrais fidèlement le texte de cette copie.' : `Transcris ou extrais fidèlement ce texte ${examTitle}.`}
 ${filter}
 
 ${identity}
-${embedded ? "Si un passage reste illisible après vérification, indique [illisible] à son emplacement dans la transcription et ne le compte pas comme une faute de l'étudiant." : `De plus, si tu as des doutes de lecture (par exemple : caractères ambigus, ratures mal effacées, mots répétés, mots visiblement tronqués par l'OCR, lettres confondues comme "cl" au lieu de "d", ou absence suspecte d'accents sur certains mots), liste également ces doutes sous forme d'alertes.`}
+${isEmbeddedEval ? "Si un passage reste illisible après vérification, indique [illisible] à son emplacement dans la transcription et ne le compte pas comme une faute de l'étudiant." : `De plus, pour une copie manuscrite ou scannée, si tu as des doutes de lecture (par exemple : caractères ambigus, ratures mal effacées, mots répétés, mots visiblement tronqués par l'OCR, lettres confondues comme "cl" au lieu de "d", ou absence suspecte d'accents sur certains mots), liste également ces doutes sous forme d'alertes. Pour un document numérique dont le texte est directement extractible sans incertitude de lecture, n'émets aucune alerte (laisse la liste d'alertes vide).`}
 
-⚠️ ANALYSE DES GRAPHIES ET RÉSOLUTION DES AMBIGUÏTÉS :
+⚠️ ANALYSE DES GRAPHIES ET RÉSOLUTION DES AMBIGUÏTÉS (copies manuscrites uniquement) :
 Pour fiabiliser la transcription des caractères ambigus et éviter les fausses alertes, tu dois analyser l'ensemble du document à la recherche de régularités graphologiques propres à l'étudiant. Si l'étudiant a une façon particulière d'écrire une lettre qui ressemble à une autre (par exemple, un 'r' ressemblant à un 's', un 'v' à un 'u', ou un 'cl' à un 'd') :
 1. Analyse les autres occurrences claires de la lettre attendue dans le reste du texte (par exemple dans des mots évidents ou grammaticaux comme la distinction entre des verbes à l'infinitif en '-er' ou '-re', et des formes conjuguées).
 2. Compare les graphies problématiques avec ces occurrences pour déterminer s'il s'agit d'une simple habitude ou style d'écriture de l'étudiant pour cette lettre (ex: un 'r' stylisé) ou d'une réelle intention d'écrire une autre lettre (ex: un 's').
 3. Si la comparaison et le sens contextuel grammatical confirment la lettre attendue (ex: l'infinitif 'développer' ou 'faire'), transcris-la correctement sans lever d'alerte infondée.
 4. ACCENTUATION ET FAUSSES APOSTROPHES (ÉCART D'ÉCRITURE) : Si l'étudiant écrit des accents légèrement déplacés vers la droite après une lettre (par exemple, "e'" au lieu de "é", "a'" au lieu de "à", "o'" au lieu de "ô"), ce tracé ressemble souvent à une apostrophe. Tu DOIS transcrire directement le caractère accentué standard voulu ("é", "à", "ô", etc.) sans insérer d'apostrophe erronée, et sans mentionner d'alerte ou de doute d'OCR.
 
-${embedded ? '' : `Tu dois écrire ces informations au tout début de ta réponse sous ce format strict :
+${isStandalone ? `Tu dois écrire ces informations au tout début de ta réponse sous ce format strict :
 [METADATA]
 Nom: [Nom de l'étudiant ou "Non spécifié"]
 Email: [Email de l'étudiant ou "Non spécifié"]
@@ -1345,14 +1379,14 @@ Alerte: [Description concise de l'alerte de lecture 2]
 
 S'il n'y a aucun doute ni alerte de lecture, n'ajoute pas de lignes "Alerte:".
 
-`}CONSIGNE CRITIQUE : Ignore totalement les passages raturés, barrés ou gribouillés. Ne les remplace PAS par des symboles (comme ~~). Saute-les simplement.
+` : ''}CONSIGNE CRITIQUE : Ignore totalement les passages raturés, barrés ou gribouillés. Ne les remplace PAS par des symboles (comme ~~). Saute-les simplement.
 INCLUS toutes les fautes d'orthographe, de grammaire ou de syntaxe présentes dans l'original : NE CORRIGE RIEN.`;
 
   if (nativeLanguage && nativeLanguage !== 'Aucune' && nativeLanguage !== 'none') {
-    ocrPrompt += `\n- LANGUE MATERNELLE : La langue maternelle de l'étudiant est le ${nativeLanguage}. Prends en compte les interférences de sa langue maternelle (par exemple les fautes typiques ou les tracés de lettres caractéristiques) pour une transcription OCR fidèle de sa copie manuscrite en français, tout en respectant scrupuleusement la consigne de ne pas corriger ses erreurs de langue.`;
+    ocrPrompt += `\n- LANGUE MATERNELLE : La langue maternelle de l'étudiant est le ${nativeLanguage}. Prends en compte les interférences de sa langue maternelle (par exemple les fautes typiques ou les tracés de lettres caractéristiques) pour une transcription OCR fidèle de sa copie en français, tout en respectant scrupuleusement la consigne de ne pas corriger ses erreurs de langue.`;
   }
 
-  if (!embedded) {
+  if (isStandalone) {
     ocrPrompt += `\nRends UNIQUEMENT la transcription, sans aucune phrase d'introduction ni de conclusion.`;
   }
   return ocrPrompt;
@@ -1724,6 +1758,11 @@ Tu reçois le texte rédigé par l'élève et DEUX évaluations indépendantes (
 ═══════════════════════════════════════════
 ${getLanguageInstruction(language)}
 Toutes les justifications, conseils (advices), brouillons et règles (errorsTable.rule) du rapport final DOIVENT IMPÉRATIVEMENT être rédigés dans cette langue demandée. Seuls les citations directes et les champs original/correction restent en français.
+
+═══════════════════════════════════════════
+📊 TYPE DE NOTATION ET BARÈME (OBLIGATOIRE)
+═══════════════════════════════════════════
+${getGradingModeInstruction(level, notationType)}
 
 ═══════════════════════════════════════════
 ⚖️ RÈGLES CRITIQUES D'ARBITRAGE :

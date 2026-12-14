@@ -297,6 +297,41 @@ export function getPoliteFormInstruction(language: string): string {
   return `5. ZDVOŘILÉ VYKÁNÍ : Ve všech textových částech pro studenta (odůvodnění a doporučení) používejte zdvořilé vykání přiměřené pedagogickému hodnocení.`;
 }
 
+export function getPoNotationInstruction(level: string, notationType: 'detailed' | 'delf'): string {
+  if (notationType === 'delf') {
+    if (level === 'B1') {
+      return `⚠️ TYPE DE NOTATION ET BARÈME (OBLIGATOIRE) : Mode officiel DELF B1 (simple).
+Seules les notes réglementaires suivantes sont autorisées pour chaque critère (aucune autre note intermédiaire ni demi-point non prévu) :
+- Critères sur 4 ("entretien", "interaction", "monologue", "morphosyntaxe", "phonologie") : uniquement [0, 1, 2.5, 4]
+- Critère sur 5 ("lexique") : uniquement [0, 1, 3, 5]`;
+    }
+    return `⚠️ TYPE DE NOTATION ET BARÈME (OBLIGATOIRE) : Mode officiel ${getPoExamDisplayName(level)} (simple).
+Seules les notes 0, 1, 3 et 5 sont autorisées pour chacun des 5 critères ("monologue", "interaction", "lexique", "morphosyntaxe", "phonologie", total /25). Tu ne dois attribuer AUCUNE note intermédiaire (comme 2 ou 4) ni aucun demi-point.`;
+  }
+  if (level === 'B1') {
+    return `⚠️ TYPE DE NOTATION ET BARÈME (OBLIGATOIRE) : Mode détaillé par paliers de 0,5 point (DELF B1, total /25).
+Tu peux attribuer des notes par paliers de 0,5 point dans la limite du maximum de chaque critère :
+- Critères sur 4 ("entretien", "interaction", "monologue", "morphosyntaxe", "phonologie") : [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4]
+- Critère sur 5 ("lexique") : [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]
+Utilise les descripteurs officiels de la grille comme repères tout en exploitant les paliers de 0,5 point lorsque la prestation se situe entre deux descripteurs.`;
+  }
+  return `⚠️ TYPE DE NOTATION ET BARÈME (OBLIGATOIRE) : Mode détaillé par paliers de 0,5 point (${getPoExamDisplayName(level)}, total /25).
+Chaque critère sur 5 ("monologue", "interaction", "lexique", "morphosyntaxe", "phonologie") peut être noté par paliers de 0,5 point : [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]. Utilise les descripteurs officiels (0, 1, 3, 5) comme repères tout en exploitant les paliers intermédiaires de 0,5 point lorsque la prestation se situe entre deux descripteurs.`;
+}
+
+export function getPoNotationShortCheck(level: string, notationType: 'detailed' | 'delf'): string {
+  if (notationType === 'delf') {
+    if (level === 'B1') {
+      return `Chaque note dans criteriaScores appartient-elle strictement aux paliers officiels DELF B1 ([0, 1, 2.5, 4] pour les critères sur 4 et [0, 1, 3, 5] pour lexique) ?`;
+    }
+    return `Chaque note dans criteriaScores appartient-elle strictement aux paliers officiels [0, 1, 3, 5] (aucun 2, aucun 4 et aucun demi-point) ?`;
+  }
+  if (level === 'B1') {
+    return `Chaque note dans criteriaScores respecte-t-elle le mode détaillé par paliers de 0,5 point (0 à 4 pour les critères sur 4 ; 0 à 5 pour lexique) ?`;
+  }
+  return `Chaque note dans criteriaScores respecte-t-elle le mode détaillé par paliers de 0,5 point de 0 à 5 [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] ?`;
+}
+
 export function buildEvalSystemPrompt(level: string, language: string, notationType: 'detailed' | 'delf' = 'detailed', embedded = false): string {
   const isB1 = level === 'B1';
   const isC1 = level === 'C1';
@@ -306,7 +341,7 @@ export function buildEvalSystemPrompt(level: string, language: string, notationT
 ═══════════════════════════════════════════
 📋 GRILLE DE PERFORMANCE OFFICIELLE B1 — PRODUCTION ORALE
 ═══════════════════════════════════════════
-Chaque critère doit être noté selon les descripteurs suivants :
+${notationType === 'delf' ? 'En mode officiel DELF B1, chaque critère doit être noté uniquement selon les paliers réglementaires de ses descripteurs ([0, 1, 2.5, 4] sur 4 et [0, 1, 3, 5] pour lexique) :' : 'En mode détaillé, utilise ces descripteurs comme repères et attribue des notes par paliers de 0,5 point (0 à 4, ou 0 à 5 pour lexique) :'}
 
 ▸ RÉALISATION DE LA TÂCHE 1 : ENTRETIEN DIRIGÉ (entretien) :
   4 = Peut communiquer avec une certaine assurance sur des sujets familiers habituels ou non, en relation avec ses intérêts et son domaine professionnel. Peut interagir avec assurance en donnant des raisons simples pour justifier un point de vue sur un sujet familier.
@@ -349,7 +384,7 @@ Chaque critère doit être noté selon les descripteurs suivants :
 ═══════════════════════════════════════════
 📋 GRILLE DE PERFORMANCE OFFICIELLE B2 — PRODUCTION ORALE
 ═══════════════════════════════════════════
-Chaque critère doit être noté selon les descripteurs suivants (notes possibles : 0, 1, 3, 5) :
+${notationType === 'delf' ? 'Chaque critère doit être noté strictement selon les paliers officiels suivants (notes possibles uniquement : 0, 1, 3, 5) :' : 'Chaque critère sur 5 peut être noté par paliers de 0,5 point (mode détaillé : 0, 0.5, 1, ..., 5), en utilisant les descripteurs officiels (0, 1, 3, 5) comme repères :'}
 
 ▸ RÉALISATION DE LA TÂCHE 1 : MONOLOGUE SUIVI - DÉFENSE D'UN POINT DE VUE ARGUMENTÉ (monologue) :
   5 = (Niveau Maîtrise / Excellence) : Dégage la problématique avec clarté et finesse, introduit le sujet au moyen d’une introduction facilitante. Présente son opinion en développant des arguments variés et approfondis, solidement étayés d’exemples pertinents et analysés. Produit un discours clair, fluide, hiérarchisé et bien structuré avec une variété de connecteurs. Pèse les nuances du débat et apporte une conclusion nette et argumentée.
@@ -389,7 +424,7 @@ Chaque critère doit être noté selon les descripteurs suivants (notes possible
 ═══════════════════════════════════════════
 📋 GRILLE DE PERFORMANCE OFFICIELLE DALF C1 — PRODUCTION ORALE (/25)
 ═══════════════════════════════════════════
-Chaque critère doit être noté selon les descripteurs officiels suivants (notes possibles : 0, 1, 3, 5) :
+${notationType === 'delf' ? 'Chaque critère doit être noté strictement selon les descripteurs officiels suivants (notes possibles uniquement : 0, 1, 3, 5) :' : 'Chaque critère sur 5 peut être noté par paliers de 0,5 point (mode détaillé : 0, 0.5, 1, ..., 5), en utilisant les descripteurs officiels (0, 1, 3, 5) comme repères :'}
 
 ▸ RÉALISATION DE LA TÂCHE 1 : EXPOSÉ — 8 à 10 minutes (monologue) :
   5 = (Niveau C1+) : Peut présenter clairement la thématique et développer son exposé selon un plan facilitant clairement annoncé et respecté sur l’ensemble de l’exposé. Peut développer une réflexion fluide et structurée en s’appuyant sur de nombreux arguments étayés par des exemples concrets tirés des dossiers et de son expérience personnelle, et conclure de façon appropriée.
@@ -423,19 +458,7 @@ Chaque critère doit être noté selon les descripteurs officiels suivants (note
   1 = (En dessous du niveau ciblé) : A acquis une prononciation globalement correcte mais commet des erreurs systématiques de prononciation et / ou de prosodie (liaisons, rythme, accentuation).
   0 = Prononciation incompréhensible.`;
 
-  let notationRules = '';
-  if (notationType === 'delf') {
-    notationRules = `\n⚠️ ATTENTION - NOTATION STRICTE DELF / DALF (OBLIGATOIRE) :
-Tu es configuré en mode d'évaluation réglementaire officielle. Tu dois obligatoirement attribuer uniquement les notes réglementaires pour chaque critère. Les autres notes intermédiaires sont strictement interdites.
-- Pour DELF B1 :
-  * Les critères "entretien", "interaction", "monologue", "morphosyntaxe" et "phonologie" (sur 4) doivent être notés uniquement parmi : [0, 1, 2.5, 4]
-  * Le critère "lexique" (sur 5) doit être noté uniquement parmi : [0, 1, 3, 5]
-- Pour DELF B2 et DALF C1 :
-  * Tous les critères (sur 5) doivent être notés uniquement parmi : [0, 1, 3, 5]\n`;
-  } else {
-    notationRules = `\nℹ️ NOTATION DÉTAILLÉE :
-Tu es configuré en mode d'évaluation détaillée. Tu es libre d'attribuer des notes par demi-points (par exemple : 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5 selon le maximum du critère).\n`;
-  }
+  const notationRules = `\n${getPoNotationInstruction(level, notationType)}\n`;
 
   const activeGrille = isB1 ? b1Grille : isC1 ? c1Grille : b2Grille;
 
@@ -618,15 +641,10 @@ export function buildSupervisorPrompt(level: string, language: string, notationT
   const isB1 = level === 'B1';
   const examName = getPoExamDisplayName(level);
 
-  const notationRules = notationType === 'delf'
-      ? `\n⚠️ ATTENTION - NOTATION STRICTE DELF / DALF POUR LA DOUBLE ÉVALUATION (OBLIGATOIRE) :
-Tu es configuré en mode d'évaluation réglementaire officielle. Pour ta propre évaluation (Superviseur), tu dois obligatoirement attribuer uniquement les notes réglementaires autorisées pour chaque critère :
-- Pour DELF B1 :
-  * Les critères "entretien", "interaction", "monologue", "morphosyntaxe" et "phonologie" (sur 4) doivent être notés uniquement parmi : [0, 1, 2.5, 4]
-  * Le critère "lexique" (sur 5) doit être noté uniquement parmi : [0, 1, 3, 5]
-- Pour DELF B2 et DALF C1 :
-  * Tous les critères (sur 5) doivent être notés uniquement parmi : [0, 1, 3, 5]\n`
-      : '';
+  const notationRules = `\n═══════════════════════════════════════════
+📊 TYPE DE NOTATION ET BARÈME (OBLIGATOIRE)
+═══════════════════════════════════════════
+${getPoNotationInstruction(level, notationType)}\n`;
 
   const supervisorCriteriaJsonExample = isB1
     ? `    "entretien": number,
@@ -1761,6 +1779,11 @@ Tu reçois la transcription annotée du candidat et DEUX évaluations indépenda
 ${getLanguageInstruction(language)}
 Toutes les justifications, conseils (advices), brouillons et règles (errorsTable.rule) du rapport final DOIVENT IMPÉRATIVEMENT être rédigés dans cette langue demandée. Seules les citations directes et exemples en français tirés de la prestation (entre guillemets « ... ») ainsi que 'original', 'correction' et la transcription corrigée restent en français.
 ⚠️ TRADUCTION OBLIGATOIRE DANS LA LANGUE DU RAPPORT (${language === 'VN' ? 'Vietnamien' : language}) : Si les examinateurs 1 ou 2 ont rédigé leurs commentaires en français (ou dans une autre langue que ${language}), tu DOIS IMPÉRATIVEMENT TRADUIRE ET ADAPTER toutes les explications, justifications, conseils et règles d'erreurs dans la langue demandée (${language === 'VN' ? 'Vietnamien' : language}). Les citations textuelles exactes de l'élève restent bien entendu en français entre guillemets. Il est STRICTEMENT INTERDIT de renvoyer le corps des commentaires en français si la langue demandée est ${language === 'VN' ? 'le vietnamien' : language} !
+
+═══════════════════════════════════════════
+📊 TYPE DE NOTATION ET BARÈME (OBLIGATOIRE)
+═══════════════════════════════════════════
+${getPoNotationInstruction(level, notationType)}
 
 ═══════════════════════════════════════════
 ⚖️ RÈGLES CRITIQUES D'ARBITRAGE :

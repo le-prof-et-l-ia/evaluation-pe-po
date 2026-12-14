@@ -28,6 +28,8 @@ import {
   getLanguageInstruction,
   getAudioTranscriptionPrompt,
   getPoExamDisplayName,
+  getPoNotationInstruction,
+  getPoNotationShortCheck,
 } from './promptUtils';
 import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from '../externalPromptSafety';
 
@@ -97,6 +99,8 @@ export function buildExternalSupervisionMarkdown(
   const header = `# Double évaluation externe ${getPoExamDisplayName(config.level)} — Production Orale
  
 Tu joues le rôle de la DOUBLE ÉVALUATION (examinateur superviseur) d'une épreuve de PRODUCTION ORALE. Tu dois traiter **chacune des ${tasks.length} copie(s)** listée(s) plus bas en appliquant les CONSIGNES DU SUPERVISEUR (section suivante). Tu n'as pas accès à l'audio : fie-toi à la transcription annotée (API/IPA) et au critère de phonologie établi par le 1er examinateur, en l'ajustant uniquement si sa justification est incohérente.
+
+${getPoNotationInstruction(config.level, config.notationType)}
  
 ## Format de sortie STRICT (à respecter impérativement)
 Réponds **uniquement** par un unique tableau JSON valide, sans aucun texte avant ou après, de la forme :
@@ -146,6 +150,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations et v�
 11. **ZÉRO POLÉMIQUE NI MÉTA-DISCOURS DANS errorsTable** : Vérifie qu'aucune entrée d'errorsTable ne débat ou ne justifie pourquoi une tournure n'est pas une faute. Supprime silencieusement toute entrée défensive (« Ce n'est pas une faute », etc.).
 12. **ACCORDS ÉLÉMENTAIRES ET DU LOCUTEUR** : Vérifie que les accords de base et l'accord de genre lorsque le locuteur s'identifie clairement ne sont pas passés inaperçus.
 13. **ÉLÉGANCE ET VARIÉTÉ DES CORRECTIONS** : Vérifie que les corrections sont naturelles et évitent les répétitions maladroites dans des phrases successives.
+14. **RESPECT STRICT DU TYPE DE NOTATION** : ${getPoNotationShortCheck(config.level, config.notationType)}
 
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;
@@ -409,6 +414,8 @@ Tu es un TROISIÈME examinateur ARBITRE d'une épreuve de PRODUCTION ORALE. Pour
 2. Analyse les DIVERGENCES entre les deux évaluations, critère par critère.
 3. Produis un RAPPORT FINAL consolidé qui fait autorité, destiné à l'élève.
 
+${getPoNotationInstruction(config.level, config.notationType)}
+
 ⚠️ RÈGLES CRITIQUES D'ARBITRAGE :
 - 🌐 LANGUE DU RAPPORT OBLIGATOIRE :
 ${getLanguageInstruction(config.language)}
@@ -517,6 +524,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations d'arb
 9. **ZÉRO POLÉMIQUE NI MÉTA-DISCOURS DANS errorsTable** : Vérifie qu'aucune entrée d'errorsTable ne débat ou ne justifie pourquoi une tournure n'est pas une faute. Supprime silencieusement toute entrée défensive (« Ce n'est pas une faute », etc.).
 10. **ACCORDS ÉLÉMENTAIRES ET DU LOCUTEUR** : Vérifie que les accords de base et l'accord de genre lorsque le locuteur s'identifie clairement ne sont pas passés inaperçus.
 11. **ÉLÉGANCE ET VARIÉTÉ DES CORRECTIONS** : Vérifie que les corrections sont naturelles et évitent les répétitions maladroites dans des phrases successives.
+12. **RESPECT STRICT DU TYPE DE NOTATION** : ${getPoNotationShortCheck(config.level, config.notationType)}
 
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;
@@ -630,6 +638,8 @@ Tu joues le rôle de l'EXAMINATEUR INITIAL d'une épreuve de PRODUCTION ORALE. T
 ⚠️ LANGUE OBLIGATOIRE DU RAPPORT : ${langLabel}
 Tu DOIS impérativement rédiger l'ensemble des justifications, conseils, règles d'erreurs (errorsTable.rule) et brouillons en ${langLabel}. Seules la transcription corrigée ('transcriptionCorrigee') et les citations directes de l'élève restent en français. Il est STRICTEMENT INTERDIT de rédiger les commentaires en français si la langue demandée est le vietnamien.
 
+${getPoNotationInstruction(config.level, config.notationType)}
+
 ## Format de sortie STRICT
 Réponds **uniquement** par un unique tableau JSON valide, sans texte autour${needsTranscription ? ' ni bloc Markdown' : ''} :
 
@@ -673,6 +683,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations et v�
 5. **COMPLÉTUDE & COHÉRENCE** : Chaque critère dispose-t-il d'une justification étayée (avec 1 à 2 citations) et de conseils concrets en au moins 2 phrases ?
 6. **VOUVOIEMENT** : L'élève est-il systématiquement vouvoyé (« vous ») ?
 7. **EXHAUSTIVITÉ DU TABLEAU D'ERREURS** : Toutes les erreurs de langue (omissions de que, registres familiers « les trucs », faux sujets, infinitifs après quand) sont-elles bien dans errorsTable ?
+8. **RESPECT STRICT DU TYPE DE NOTATION** : ${getPoNotationShortCheck(config.level, config.notationType)}
 
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;

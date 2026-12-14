@@ -23,6 +23,8 @@ import {
   getCriteriaKeys,
   getOcrPrompt,
   getExamDisplayName,
+  getGradingModeInstruction,
+  getGradingModeShortCheck,
 } from './promptUtils';
 import { parseMultiplePEMarkdowns } from './markdownGenerator';
 import { stripEvalForExternalPrompt, neutralizeExternalPrompt } from './externalPromptSafety';
@@ -86,6 +88,8 @@ export function buildExternalSupervisionMarkdown(
   const header = `# Double évaluation externe ${examTitle}
  
 Tu joues le rôle de la DOUBLE ÉVALUATION (examinateur superviseur). Tu dois traiter **chacune des ${tasks.length} copie(s)** listée(s) plus bas en appliquant les CONSIGNES DU SUPERVISEUR (section suivante).
+
+${getGradingModeInstruction(config.level, config.gradingMode)}
  
 ## Format de sortie STRICT (à respecter impérativement)
 Réponds **uniquement** par un unique tableau JSON valide, sans aucun texte avant ou après, de la forme :
@@ -134,6 +138,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations et v�
 10. **ZÉRO MÉTA-DISCOURS POLÉMIQUE** : \`errorsTable\` ne contient AUCUNE règle qui répond au 1er correcteur (pas de « L'absence de virgule ne constitue pas une faute », « Ce verbe n'est pas incorrect », etc.). Le tableau ne contient que des vraies erreurs de l'élève.
 11. **ZÉRO LIEN OU URL MARKDOWN** : Aucun lien Markdown \`[texte](url)\` ni adresse internet dans aucun champ (notamment dans \`brouillon_phase2_analyse\`).
 12. **ÉLÉGANCE ET NON-RÉPÉTITION** : Les corrections successives évitent-elles de répéter mot à mot la même tournure verbale et respectent-elles la concordance des temps ?
+13. **RESPECT STRICT DU TYPE DE NOTATION** : ${getGradingModeShortCheck(config.level, config.gradingMode)}
 
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;
@@ -396,6 +401,8 @@ Tu es un TROISIÈME examinateur ARBITRE. Pour chacune des ${tasks.length} copie(
 2. Analyse les DIVERGENCES entre les deux évaluations, critère par critère.
 3. Produis un RAPPORT FINAL consolidé qui fait autorité (notes, justifications, conseils, tableau d'erreurs complété), destiné à l'élève.
 
+${getGradingModeInstruction(config.level, config.gradingMode)}
+
 ⚠️ RÈGLES CRITIQUES D'ARBITRAGE :
 1. TABLEAU DES ERREURS (errorsTable) : L'examinateur 2 a fourni un tableau d'erreurs consolidé. En tant qu'arbitre, tu dois dédoublonner, rectifier les inexactitudes et ajouter impérativement les erreurs omises par les deux évaluateurs. Veille à la parité absolue : toute faute critiquée dans les justifications doit figurer dans errorsTable, et chaque entrée doit avoir une correction différente de l'original (original !== correction).
 2. AUCUNE MENTION DE NOTE DANS LES TEXTES OU BROUILLONS : Ne mentionne jamais de note ou fraction dans justifications, advices, brouillon_phase1_audit ou brouillon_phase2_analyse (ex: ni « 3/5 », ni « Note : 3 », ni « Điểm đánh giá phù hợp : X », ni « Score: X »). Les notes doivent figurer UNIQUEMENT dans 'criteriaScores' et 'globalScore'.
@@ -479,6 +486,7 @@ Avant de produire le tableau JSON final, relis chacune de tes évaluations d'arb
 6. **ZÉRO MÉTA-DISCOURS POLÉMIQUE** : \`errorsTable\` ne contient AUCUNE règle réfutant les évaluateurs précédents (ex: pas de « L'absence de virgule ne constitue pas une faute », etc.).
 7. **ZÉRO LIEN OU URL MARKDOWN** : Aucun lien Markdown \`[texte](url)\` ni adresse web dans aucun champ (notamment dans \`brouillon_phase2_analyse\`).
 8. **ACCORD DU SCRIPTEUR / SIGNATAIRE** : L'accord de genre lié à la signature ou identité de l'élève (ex: « Étant déléguée » si femme) a-t-il été vérifié ?
+9. **RESPECT STRICT DU TYPE DE NOTATION** : ${getGradingModeShortCheck(config.level, config.gradingMode)}
 
 Si tu détectes une lacune, corrige ton JSON avant de l'envoyer.
 Renvoie uniquement le tableau JSON final corrigé — aucun texte avant ou après.`;
@@ -591,12 +599,13 @@ export function buildExternalInitialMarkdown(
 
   const ocrSection = needsTranscription
     ? `
-## 📷 Étape 1 — Transcription OCR préalable de la copie (Accélération GPU locale prioritaire)
-Pour toute copie dont la transcription n'est pas fournie ci-dessous, **transcris fidèlement l'image ou le PDF joint** avant de l'évaluer. Dans le tableau final, place le texte intégral dans \`evaluation.transcription\` et l'identité visible dans \`evaluation.studentName\` et \`evaluation.studentEmail\` (\`null\` pour un renseignement absent). Pour les copies déjà transcrites, utilise le texte fourni.
+## 📷 Étape 1 — Transcription ou extraction préalable de la copie (Accélération GPU locale prioritaire pour les scans)
+Pour toute copie dont la transcription n'est pas fournie ci-dessous, **transcris ou extrais fidèlement la copie jointe (image, PDF scanné ou texte, document Word ou fichier texte)** avant de l'évaluer. Dans le tableau final, place le texte intégral dans \`evaluation.transcription\` et l'identité visible dans \`evaluation.studentName\` et \`evaluation.studentEmail\` (\`null\` pour un renseignement absent). Pour les copies déjà transcrites, utilise le texte fourni.
 
-⚡ **PRIORITÉ À L'ACCÉLÉRATION MATÉRIELLE (CARTE GRAPHIQUE / GPU LOCAL)** :
-- Si tu disposes d'un accès aux outils locaux de l'ordinateur (agent local, Claude Desktop avec MCP, terminal, Python), **privilégie impérativement une reconnaissance OCR locale accélérée par la carte graphique (GPU CUDA / TensorRT / DirectML / Apple Metal)** si l'ordinateur en est équipé, afin que la transcription soit beaucoup plus rapide.
-- Si tu fonctionnes dans une interface web ou sans GPU local accessible, utilise directement ta capacité de vision multimodale native sur l'image ou le PDF joint(e).
+⚡ **PRIORITÉ À L'EXTRACTION DIRECTE OU À L'ACCÉLÉRATION MATÉRIELLE (GPU LOCAL)** :
+- Si le fichier est un document numérique contenant du texte sélectionnable (PDF texte, document Word \`.docx\`/\`.doc\`, fichier \`.txt\`), extrais directement son texte sans lancer d'OCR visuel.
+- Pour les images ou PDF scannés, si tu disposes d'un accès aux outils locaux de l'ordinateur (agent local, Claude Desktop avec MCP, terminal, Python), **privilégie impérativement une reconnaissance OCR locale accélérée par la carte graphique (GPU CUDA / TensorRT / DirectML / Apple Metal)** si l'ordinateur en est équipé, afin que la transcription soit beaucoup plus rapide.
+- Si tu fonctionnes dans une interface web ou sans GPU local accessible, utilise directement ta capacité de vision multimodale native sur la copie jointe.
 
 ### Consignes de transcription OCR à respecter scrupuleusement :
 ${getOcrPrompt(config.level, config.nativeLanguage, 'embedded-handwritten')}
@@ -605,6 +614,8 @@ ${getOcrPrompt(config.level, config.nativeLanguage, 'embedded-handwritten')}
 
   const header = `# Évaluation initiale externe ${examTitle}${needsTranscription ? ' (Transcription OCR + Évaluation en une seule passe)' : ''}
 ${langInstruction}
+
+${getGradingModeInstruction(config.level, config.gradingMode)}
 
  
 Tu joues le rôle de l'EXAMINATEUR INITIAL. Tu dois ${needsTranscription ? '**transcrire** (si le texte de la copie n\'est pas déjà fourni) puis **évaluer**' : 'évaluer'} **chacune des ${tasks.length} copie(s)** listée(s) plus bas en appliquant la GRILLE ET RÈGLES DE NOTATION (section suivante).

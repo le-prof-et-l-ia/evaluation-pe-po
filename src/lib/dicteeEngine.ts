@@ -15,8 +15,8 @@ import { DictationPenaltyConfig, DictationErrorItem, DictationResult, DEFAULT_DI
  * sans aucune correction automatique du français.
  */
 export function getDictationOcrPrompt(embedded = false): string {
-  const instructions = `Tu es un transcripteur paléographique et expert OCR spécialisé dans la saisie de DICTÉES MANUSCRITES.
-Ta mission est d'extraire le texte manuscrit de la copie d'examen de l'élève avec une FIDÉLITÉ ABSOLUE AU CARACTÈRE PRÈS.
+  const instructions = `Tu es un transcripteur paléographique et expert OCR spécialisé dans la saisie de DICTÉES (manuscrites ou dactylographiées).
+Ta mission est d'extraire le texte rédigé par l'élève depuis la copie d'examen (image, PDF scanné ou texte, document Word, fichier texte) avec une FIDÉLITÉ ABSOLUE AU CARACTÈRE PRÈS, en écartant les éventuels en-têtes ou consignes hors dictée.
 
 ⚠️⚠️ RÈGLE FONDAMENTALE DE LA DICTÉE : INTERDICTION STRICTE DE TOUTE CORRECTION AUTOMATIQUE ⚠️⚠️
 1. Il s'agit d'une copie de DICTÉE. Le but de l'épreuve est précisément de mesurer les fautes d'orthographe de l'élève.

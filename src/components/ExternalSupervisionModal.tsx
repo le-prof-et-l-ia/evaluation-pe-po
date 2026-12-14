@@ -137,7 +137,7 @@ export default function ExternalSupervisionModal({ mode = 'supervision', tasks, 
           finalResult = finaliserEvaluationInitialeExterne(epreuve, match.evaluation, task, contexte);
         } else {
           const st = (activeChunk as ExternalSupervisionTask[]).find(t => t.fileId === id)!;
-          finalResult = finalizeExternalSupervision(st.result1, match.evaluation, config.gradingMode, "IA externe", firstProviderLabel);
+          finalResult = finalizeExternalSupervision(st.result1, match.evaluation, config.gradingMode, "IA externe", firstProviderLabel, config.level);
         }
         results.push({ fileId: id, finalResult });
       } catch (err: any) {
