@@ -38,8 +38,9 @@ export const AIDE_PARTAGE = {
   partage_modeleLecture: {
     titre: "Modèle de lecture",
     texte: [
-      "Choisit le modèle Gemini qui transforme les scans (ou les enregistrements) en texte.",
-      "Les trois modèles disponibles fonctionnent avec une clé API gratuite : 4 Hydrogen (nouvelle génération, recommandé par défaut), 3.8 Flash et 3.6 Flash (solutions de secours si le premier est surchargé).",
+      "Choisit le modèle Gemini qui transforme les scans (ou les enregistrements) en texte. Tous les modèles proposés fonctionnent avec une clé API gratuite.",
+      "• En production écrite : Helium (recommandé par défaut), puis repli automatique sur 4 Hydrogen, 3.8 Flash et 3.6 Flash.",
+      "• En production orale : Transcribe 1 (recommandé par défaut pour l'audio, mode fidèle avec séparation des locuteurs jusqu'à 15 min et repli automatique sans séparation au-delà), puis repli automatique sur Helium, 4 Hydrogen, 3.8 Flash et 3.6 Flash.",
     ],
   },
   partage_cleEvaluation: {
@@ -52,7 +53,7 @@ export const AIDE_PARTAGE = {
   partage_modeleEvaluation: {
     titre: "Modèle d'évaluation",
     texte: [
-      "Choisit le modèle qui note la copie. « Léger » (4 Hydrogen, 3.8 Flash ou 3.6 Flash, compatibles avec l'API gratuite) est rapide et suffit pour la plupart des copies.",
+      "Choisit le modèle qui note la copie. « Léger » (Helium, recommandé par défaut, 4 Hydrogen, 3.8 Flash ou 3.6 Flash, compatibles avec l'API gratuite, avec repli automatique dans cet ordre) est rapide et suffit pour la plupart des copies.",
       "« Lourd » (4 Neon, API facturée) est plus fin, mais plus lent et plus coûteux en quota : à réserver aux cas difficiles.",
     ],
   },

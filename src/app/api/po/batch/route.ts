@@ -138,7 +138,7 @@ export async function POST(req: Request) {
             const isInterpretation = examType === 'interpretation';
 
             if (ocrOnly) {
-              const ocrResOnly = await extractText(base64Data, mimeType, level || 'B2', ocrModel || 'gemini-4-hydrogen', ocrApiKeys?.gemini, onKeySelected, nativeLanguage);
+              const ocrResOnly = await extractText(base64Data, mimeType, level || 'B2', ocrModel || 'gemini-transcribe-1', ocrApiKeys?.gemini, onKeySelected, nativeLanguage);
               transcription = ocrResOnly.text;
               evaluationResult = { transcription, isOcrOnly: true, examType };
             } else {
@@ -148,7 +148,7 @@ export async function POST(req: Request) {
 
               // OCR step
               let ocrFallbackNotice: string | undefined;
-              const ocrRes = await extractText(base64Data, mimeType, level || 'B2', ocrModel || 'gemini-4-hydrogen', ocrApiKeys?.gemini, onKeySelected, nativeLanguage);
+              const ocrRes = await extractText(base64Data, mimeType, level || 'B2', ocrModel || 'gemini-transcribe-1', ocrApiKeys?.gemini, onKeySelected, nativeLanguage);
               transcription = ocrRes.text;
               if (ocrRes.fallbackNotice) {
                 ocrFallbackNotice = ocrRes.fallbackNotice;
@@ -165,7 +165,7 @@ export async function POST(req: Request) {
                   targetLanguage || 'Français',
                   criteria,
                   customInstructions,
-                  evalModel || 'gemini-4-hydrogen',
+                  evalModel || 'gemini-helium',
                   apiKeys?.gemini,
                   onKeySelected
                 );
@@ -176,9 +176,9 @@ export async function POST(req: Request) {
                   { text: transcription }, 
                   language || 'FR', 
                   0.3, 
-                  evalModel || 'gemini-4-hydrogen', 
+                  evalModel || 'gemini-helium', 
                   level || 'B2', 
-                  'gemini-4-hydrogen', 
+                  'gemini-transcribe-1', 
                   apiKeys?.gemini, 
                   onKeySelected, 
                   false,

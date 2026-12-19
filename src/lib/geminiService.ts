@@ -235,15 +235,19 @@ export function parseOcrResponse(text: string): { transcription: string; student
 
 /**
  * Chaîne de repli automatique pour les modèles Gemini gratuits :
- * 1. Gemini 4 Hydrogen (Dernière génération gratuite)
- * 2. Gemini 3.8 Flash (Repli rapide)
- * 3. Gemini 3.6 Flash (Repli ultime en cas de timeout / surcharge)
+ * 1. Gemini Helium (Modèle généraliste recommandé par défaut)
+ * 2. Gemini 4 Hydrogen (Repli génération précédente)
+ * 3. Gemini 3.8 Flash (Repli rapide)
+ * 4. Gemini 3.6 Flash (Repli ultime en cas de timeout / surcharge)
  */
-export const GEMINI_FLASH_FALLBACK_CHAIN = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+export const GEMINI_FLASH_FALLBACK_CHAIN = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
 
 export function resolveGeminiModel(modelInput?: string): string {
-  if (!modelInput) return 'gemini-4-hydrogen';
+  if (!modelInput) return 'gemini-helium';
   const m = modelInput.toLowerCase();
+  if (m === 'helium' || m.includes('helium') || m === 'models/gemini-helium') {
+    return 'gemini-helium';
+  }
   if (m === 'hydrogen' || m.includes('4-hydrogen') || m === 'models/gemini-4-hydrogen') {
     return 'gemini-4-hydrogen';
   }
@@ -260,6 +264,9 @@ export function resolveGeminiModel(modelInput?: string): string {
 
 export function getGeminiModelChain(targetModel: string): string[] {
   const resolved = resolveGeminiModel(targetModel);
+  if (resolved === 'gemini-helium') {
+    return ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+  }
   if (resolved === 'gemini-4-hydrogen') {
     return ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   }
@@ -475,7 +482,7 @@ export async function generateContentSafe(
   delete reqConfig.thinkingBudget;
   delete reqConfig.thinking_budget;
 
-  // Seuls les modèles de raisonnement dédiés (ex: Gemini 4 Argon) supportent le paramètre thinkingLevel.
+  // Seuls les modèles de raisonnement dédiés (ex: Gemini Helium, Gemini 4 Hydrogen, Gemini 4 Neon) supportent le paramètre thinkingLevel.
   // Les modèles de la gamme Flash (3.8 Flash, 3.6 Flash, 2.5 Flash, etc.) et les séries 1.x/2.x
   // ne supportent pas thinkingLevel et renvoient une erreur 400 INVALID_ARGUMENT.
   const isFlashOrLegacy = activeModel.includes('flash') || /gemini-(?:1\.|2\.)/.test(activeModel);
@@ -516,9 +523,9 @@ export async function evaluateProduction(
   content: { text?: string; fileUri?: string; mimeType?: string },
   language: string = 'FR',
   temperature: number = 0.15,
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   level: string = 'B2',
-  ocrModel: string = 'gemini-4-hydrogen',
+  ocrModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   useDoubleEval: boolean = false,
@@ -577,7 +584,7 @@ export async function superviseEvaluation(
   subject: string,
   language: string = 'FR',
   temperature: number = 0.15,
-  evalModel: 'flash' | 'pro' | string = 'gemini-4-hydrogen',
+  evalModel: 'flash' | 'pro' | string = 'gemini-helium',
   level: string = 'B2',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
@@ -666,7 +673,7 @@ export async function extractText(
   fileUri: string | Array<{ fileUri: string; mimeType: string }>,
   mimeType: string,
   level: string = 'B2',
-  ocrModel: string = 'gemini-4-hydrogen',
+  ocrModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   nativeLanguage?: string,
@@ -687,7 +694,7 @@ export async function extractText(
     const ocrPrompt = customOcrPrompt || getOcrPrompt(level, nativeLanguage);
     parts.push({ text: ocrPrompt });
 
-    const timeoutMs = 40000;
+    const timeoutMs = 50000;
     const callPromise = ai.models.generateContent({ 
         model: activeModel, 
         contents: [{ role: 'user', parts }]
@@ -730,7 +737,7 @@ export async function extractText(
       clearTimeout(timeoutTimer);
       throw err;
     }
-  }, apiKeys, onKeySelected, 3, 4);
+  }, apiKeys, onKeySelected, 3, 4, 55000, 65000);
 
   const parsed = parseOcrResponse(rawResult.text);
   const friendlyPrev = getFriendlyModelName(targetModel);
@@ -784,7 +791,7 @@ export async function arbitrateEvaluation(
   subject: string,
   language: string = 'FR',
   temperature: number = 0.15,
-  evalModel: 'flash' | 'pro' | string = 'gemini-4-hydrogen',
+  evalModel: 'flash' | 'pro' | string = 'gemini-helium',
   level: string = 'B2',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
@@ -837,7 +844,7 @@ export async function evaluateDictation(
   maxScore: number = 10,
   penalties?: DictationPenaltyConfig,
   customInstructions?: string,
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void
 ) {
@@ -872,7 +879,7 @@ export async function evaluateTranslation(
   sourceLang: string = "Français",
   targetLang: string = "Français",
   criteria: CustomCriterion[] = DEFAULT_TRANSLATION_CRITERIA,
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void
 ) {
@@ -907,7 +914,7 @@ export async function evaluateGrammar(
   maxScore: number = 10,
   answerKey?: string,
   customInstructions?: string,
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void
 ) {
@@ -942,7 +949,7 @@ export async function evaluateComposition(
   targetLanguage: string = 'Français',
   customInstructions?: string,
   criteria?: CustomCriterion[],
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   disableStandardGrid: boolean = false

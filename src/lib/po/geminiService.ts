@@ -26,15 +26,22 @@ async function withRetryAndFallback(
 
 /**
  * Chaîne de repli automatique pour les modèles Gemini gratuits :
- * 1. Gemini 4 Hydrogen (Dernière génération gratuite)
- * 2. Gemini 3.8 Flash (Repli rapide)
- * 3. Gemini 3.6 Flash (Repli ultime en cas de timeout / surcharge)
+ * 1. Gemini Helium (Modèle généraliste recommandé par défaut)
+ * 2. Gemini 4 Hydrogen (Repli génération précédente)
+ * 3. Gemini 3.8 Flash (Repli rapide)
+ * 4. Gemini 3.6 Flash (Repli ultime en cas de timeout / surcharge)
  */
-export const GEMINI_FLASH_FALLBACK_CHAIN = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+export const GEMINI_FLASH_FALLBACK_CHAIN = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
 
 export function resolveGeminiModel(modelInput?: string): string {
-  if (!modelInput) return 'gemini-4-hydrogen';
+  if (!modelInput) return 'gemini-helium';
   const m = modelInput.toLowerCase();
+  if (m === 'transcribe' || m.includes('transcribe-1') || m === 'models/gemini-transcribe-1') {
+    return 'gemini-transcribe-1';
+  }
+  if (m === 'helium' || m.includes('helium') || m === 'models/gemini-helium') {
+    return 'gemini-helium';
+  }
   if (m === 'hydrogen' || m.includes('4-hydrogen') || m === 'models/gemini-4-hydrogen') {
     return 'gemini-4-hydrogen';
   }
@@ -51,6 +58,12 @@ export function resolveGeminiModel(modelInput?: string): string {
 
 export function getGeminiModelChain(targetModel: string): string[] {
   const resolved = resolveGeminiModel(targetModel);
+  if (resolved === 'gemini-transcribe-1') {
+    return ['gemini-transcribe-1', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+  }
+  if (resolved === 'gemini-helium') {
+    return ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+  }
   if (resolved === 'gemini-4-hydrogen') {
     return ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   }
@@ -370,7 +383,7 @@ export async function generateContentSafe(
   delete reqConfig.thinkingBudget;
   delete reqConfig.thinking_budget;
 
-  // Seuls les modèles de raisonnement dédiés (ex: Gemini 4 Argon) supportent le paramètre thinkingLevel.
+  // Seuls les modèles de raisonnement dédiés (ex: Gemini Helium, Gemini 4 Hydrogen, Gemini 4 Neon) supportent le paramètre thinkingLevel.
   // Les modèles de la gamme Flash (3.8 Flash, 3.6 Flash, 2.5 Flash, etc.) et les séries 1.x/2.x
   // ne supportent pas thinkingLevel et renvoient une erreur 400 INVALID_ARGUMENT.
   const isFlashOrLegacy = activeModel.includes('flash') || /gemini-(?:1\.|2\.)/.test(activeModel);
@@ -411,9 +424,9 @@ export async function evaluateProduction(
   content: { text?: string; fileUri?: string; mimeType?: string },
   language: string = 'FR',
   temperature: number = 0.15,
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   level: 'B1' | 'B2' | string = 'B2',
-  ocrModel: string = 'gemini-4-hydrogen',
+  ocrModel: string = 'gemini-transcribe-1',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   useDoubleEval: boolean = false,
@@ -477,7 +490,7 @@ export async function superviseEvaluation(
   subject: string,
   language: string = 'FR',
   temperature: number = 0.15,
-  evalModel: 'flash' | 'pro' | string = 'gemini-4-hydrogen',
+  evalModel: 'flash' | 'pro' | string = 'gemini-helium',
   level: 'B1' | 'B2' | string = 'B2',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
@@ -591,11 +604,160 @@ export async function superviseEvaluation(
 }
 
 
+function normalizeTranscribeMimeType(mimeType: string): string {
+  const lower = (mimeType || '').toLowerCase();
+  if (lower === 'audio/mp4' || lower === 'audio/x-m4a' || lower === 'video/mp4') {
+    return 'audio/m4a';
+  }
+  if (lower === 'audio/x-caf' || lower === 'application/octet-stream' || lower === '') {
+    return 'audio/mp3';
+  }
+  return lower;
+}
+
+function formatTranscribe1Response(data: any): string {
+  const annotations: Array<{ speaker?: string; text?: string }> = [];
+  for (const step of data?.steps ?? []) {
+    for (const content of step?.content ?? []) {
+      for (const annotation of content?.annotations ?? []) {
+        if (annotation?.type === 'word_info') {
+          annotations.push(annotation);
+        }
+      }
+    }
+  }
+
+  const hasSpeakers = annotations.some((a) => typeof a.speaker === 'string' && a.speaker.trim() !== '');
+  if (hasSpeakers) {
+    const turns: Array<{ speakerKey: string; parts: string[] }> = [];
+    const spkMap = new Map<string, number>();
+
+    for (const ann of annotations) {
+      const text = (ann.text || '').trim();
+      if (!text) continue;
+      const speakerKey = (ann.speaker || 'unknown').trim();
+      if (!spkMap.has(speakerKey)) {
+        spkMap.set(speakerKey, spkMap.size + 1);
+      }
+      const lastTurn = turns[turns.length - 1];
+      if (lastTurn && lastTurn.speakerKey === speakerKey) {
+        lastTurn.parts.push(text);
+      } else {
+        turns.push({ speakerKey, parts: [text] });
+      }
+    }
+
+    if (turns.length > 0) {
+      const singleSpeaker = spkMap.size === 1;
+      return turns
+        .map((turn) => {
+          const label = singleSpeaker ? 'Candidat :' : `Locuteur ${spkMap.get(turn.speakerKey)} :`;
+          return `${label}\n${turn.parts.join(' ').trim()}`;
+        })
+        .join('\n\n')
+        .trim();
+    }
+  }
+
+  if (typeof data?.output_text === 'string' && data.output_text.trim()) {
+    return data.output_text.trim();
+  }
+
+  const textParts: string[] = [];
+  for (const step of data?.steps ?? []) {
+    for (const content of step?.content ?? []) {
+      if (content?.type === 'text' && typeof content.text === 'string' && content.text.trim()) {
+        textParts.push(content.text.trim());
+      }
+    }
+  }
+  return textParts.join('\n').trim();
+}
+
+async function transcribeAudioWithTranscribe1(
+  base64Data: string,
+  mimeType: string,
+  apiKey: string,
+  languageCodes?: string[]
+): Promise<string> {
+  const cleanBase64 = base64Data.includes(';base64,') ? base64Data.split(';base64,')[1] : base64Data;
+  const transcribeMime = normalizeTranscribeMimeType(mimeType);
+
+  const callEndpoint = async (withDiarization: boolean) => {
+    const body = {
+      model: 'gemini-transcribe-1',
+      input: [
+        {
+          type: 'audio',
+          data: cleanBase64,
+          mime_type: transcribeMime,
+        },
+      ],
+      generation_config: {
+        transcription_config: {
+          ...(languageCodes && languageCodes.length > 0 ? { language_codes: languageCodes } : {}),
+          mode: withDiarization
+            ? { type: 'verbatim', diarization_mode: 'speaker' }
+            : { type: 'verbatim' },
+        },
+      },
+    };
+
+    const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!resp.ok) {
+      let detail = '';
+      try {
+        const errText = await resp.text();
+        try {
+          const parsed = JSON.parse(errText);
+          detail = parsed?.error?.message || parsed?.message || errText;
+        } catch {
+          detail = errText;
+        }
+      } catch {
+        detail = resp.statusText;
+      }
+      const err: any = new Error(`Erreur Gemini Transcribe 1 (HTTP ${resp.status}) : ${detail || resp.statusText}`);
+      err.status = resp.status;
+      throw err;
+    }
+
+    return resp.json();
+  };
+
+  let data: any;
+  try {
+    data = await callEndpoint(true);
+  } catch (err: any) {
+    if (err?.status === 400 && !isKeyError(err)) {
+      console.warn(`[Gemini Transcribe 1 PO] Requête avec diarisation rejetée (HTTP 400 : ${err.message}). Nouvelle tentative en mode verbatim sans diarisation...`);
+      data = await callEndpoint(false);
+    } else {
+      throw err;
+    }
+  }
+
+  const rawText = formatTranscribe1Response(data);
+  const cleanedText = rawText.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+  if (!cleanedText) {
+    throw new Error('Le modèle gemini-transcribe-1 a renvoyé une transcription vide ou muette.');
+  }
+  return cleanedText;
+}
+
 export async function extractText(
   fileUri: string, 
   mimeType: string, 
   level: 'B1' | 'B2' | string = 'B2', 
-  ocrModel: string = 'gemini-4-hydrogen', 
+  ocrModel: string = 'gemini-transcribe-1', 
   apiKeys?: KeyConfig, 
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
   nativeLanguage?: string
@@ -604,6 +766,7 @@ export async function extractText(
   const isAudio = mimeType.startsWith('audio/') || 
     mimeType.startsWith('video/') || 
     ['application/octet-stream', 'audio/mp4', 'audio/x-m4a', 'video/mp4', 'audio/x-caf', 'audio/aac', 'audio/flac', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/mp3', 'audio/mpeg'].includes(mimeType);
+  const effectiveTargetModel = (!isAudio && targetModel === 'gemini-transcribe-1') ? 'gemini-helium' : targetModel;
   const prompt = isAudio 
     ? getAudioTranscriptionPrompt(level, nativeLanguage)
     : `Transcris fidèlement ce texte ${getPoExamDisplayName(level)}.\nCONSIGNE DE FILTRAGE : Si la copie est manuscrite, ne transcris QUE l'écriture manuscrite rédigée par l'étudiant et ignore tout texte pré-imprimé en caractères d'imprimerie (police machine), même dans une autre langue (par exemple, des en-têtes pré-imprimés en vietnamien comme "Họ và tên", "SBD", des consignes d'examen, des numéros de pages, ou la marque du papier comme "Clairefontaine" ou "Seyes"). Si le document est numérique ou dactylographié (PDF texte, courriel imprimé, Word), extrais directement le texte rédigé par l'étudiant en écartant uniquement l'énoncé, les consignes et les en-têtes ou pieds de page de formulaire ou de courriel.\nCONSIGNE CRITIQUE : Ignore totalement les passages raturés, barrés ou gribouillés. Ne les remplace PAS par des symboles (comme ~~). Saute-les simplement.\nINCLUS toutes les fautes d'orthographe, de grammaire ou de syntaxe présentes dans l'original : NE CORRIGE RIEN.\nRends UNIQUEMENT la transcription, sans aucune phrase d'introduction ni de conclusion.`;
@@ -618,12 +781,20 @@ export async function extractText(
     }
   }
 
-  // Pour les fichiers audio de 15 à 20 min, allouer 75s par modèle (75s pour 3.8, puis basculement sur 3.6).
+  // Pour les fichiers audio de 15 à 20 min, allouer 75s par modèle (puis basculement sur la chaîne de repli).
   // 1 seule tentative pour basculer rapidement vers le modèle inférieur sans attendre inutilement.
-  const modelTimeoutMs = isAudio ? 75000 : 35000;
+  const modelTimeoutMs = isAudio ? 75000 : 50000;
   const maxAttempts = isAudio ? 1 : undefined;
 
-  const rawResult = await runWithGeminiModelFallback(targetModel, async (activeModel, apiKey) => {
+  const rawResult = await runWithGeminiModelFallback(effectiveTargetModel, async (activeModel, apiKey) => {
+    if (isAudio && activeModel === 'gemini-transcribe-1') {
+      const upperLevel = (level || '').toUpperCase();
+      const isFrenchExam = ['B1', 'B2', 'C1', 'A1', 'A2', 'C2'].includes(upperLevel);
+      const languageCodes = isFrenchExam ? ['fr-FR'] : undefined;
+      const cleanedText = await transcribeAudioWithTranscribe1(fileUri, mimeType, apiKey, languageCodes);
+      return { text: cleanedText };
+    }
+
     const ai = new GoogleGenAI({ apiKey });
     const ocrResp = await ai.models.generateContent({ 
         model: activeModel, 
@@ -656,8 +827,8 @@ export async function extractText(
     return { text: cleanedText };
   }, apiKeys, onKeySelected, undefined, maxAttempts, modelTimeoutMs, modelTimeoutMs);
 
-  const friendlyPrev = getFriendlyModelName(targetModel);
-  const modelUsed = (rawResult as any).modelUsed || targetModel;
+  const friendlyPrev = getFriendlyModelName(effectiveTargetModel);
+  const modelUsed = (rawResult as any).modelUsed || effectiveTargetModel;
   const friendlyCurr = getFriendlyModelName(modelUsed);
   const fallbackNotice = (rawResult as any).fallbackNotice 
     ? `⚡ Transcription ${isAudio ? 'audio' : 'OCR'} réalisée avec ${friendlyCurr} (repli automatique suite à un délai dépassé ou une indisponibilité temporaire de ${friendlyPrev}).`
@@ -796,7 +967,7 @@ export async function arbitrateEvaluation(
   subject: string,
   language: string = 'FR',
   temperature: number = 0.15,
-  evalModel: 'flash' | 'pro' | string = 'gemini-4-hydrogen',
+  evalModel: 'flash' | 'pro' | string = 'gemini-helium',
   level: 'B1' | 'B2' | string = 'B2',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void,
@@ -855,7 +1026,7 @@ export async function evaluateInterpretation(
   targetLang: string = "Français",
   criteria: CustomCriterion[] = DEFAULT_INTERPRETATION_CRITERIA,
   customInstructions?: string,
-  evalModel: string = 'gemini-4-hydrogen',
+  evalModel: string = 'gemini-helium',
   apiKeys?: KeyConfig,
   onKeySelected?: (info: { key: string, isCustom: boolean }) => void
 ) {

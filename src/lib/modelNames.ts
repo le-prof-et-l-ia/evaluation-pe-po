@@ -8,6 +8,8 @@ export function getFriendlyModelName(model: string, provider?: string): string {
   const modelLower = model.toLowerCase();
 
   // Gemini
+  if (modelLower.includes('gemini-transcribe-1') || modelLower.includes('transcribe-1') || modelLower === 'transcribe') return 'Gemini Transcribe 1';
+  if (modelLower.includes('gemini-helium') || modelLower === 'helium' || modelLower.includes('helium')) return 'Gemini Helium';
   if (modelLower.includes('gemini-4-hydrogen') || modelLower.includes('hydrogen')) return 'Gemini 4 Hydrogen';
   if (modelLower.includes('gemini-3.8-flash') || modelLower === 'flash' || modelLower === 'gemini-flash') return 'Gemini 3.8 Flash';
   if (modelLower.includes('gemini-3.7-flash')) return 'Gemini 3.7 Flash';

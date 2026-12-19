@@ -25,7 +25,7 @@ export async function POST(req: Request) {
 
     const supervisedResult: any = await superviseEvaluation(
       result, text, subject, language || 'FR', temperature || 0.3,
-      supervisionModel || 'gemini-4-hydrogen', level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage, corpusText
+      supervisionModel || 'gemini-helium', level || 'B2', apiKeys?.gemini, undefined, gradingMode, nativeLanguage, corpusText
     );
 
     if (supervisedResult._comparison) {

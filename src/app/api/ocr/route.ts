@@ -15,7 +15,7 @@ export async function POST(req: Request) {
       files || fileUri,
       mimeType,
       level || 'B2',
-      ocrModel || 'gemini-4-hydrogen',
+      ocrModel || 'gemini-helium',
       apiKeys?.gemini,
       undefined,
       nativeLanguage,

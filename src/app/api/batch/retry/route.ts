@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       else if (ext === '.png') mimeType = 'image/png';
 
       // OCR always via Gemini for retry with file
-      const ocrResult = await extractText(base64Data, mimeType, level || 'B2', 'gemini-4-hydrogen', apiKeys?.gemini, undefined, nativeLanguage);
+      const ocrResult = await extractText(base64Data, mimeType, level || 'B2', 'gemini-helium', apiKeys?.gemini, undefined, nativeLanguage);
       studentText = ocrResult.transcription;
       ocrName = ocrResult.studentName;
       ocrEmail = ocrResult.studentEmail;
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
           customConfig?.maxScore || 10,
           customConfig?.dictationPenalties,
           customConfig?.customInstructions,
-          evalModel || 'gemini-4-hydrogen',
+          evalModel || 'gemini-helium',
           apiKeys?.gemini
         );
       } else if (isTrad) {
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
           customConfig?.sourceLanguage || 'Français',
           customConfig?.targetLanguage || 'Français',
           customConfig?.criteria,
-          evalModel || 'gemini-4-hydrogen',
+          evalModel || 'gemini-helium',
           apiKeys?.gemini
         );
       } else if (isGramm) {
@@ -104,7 +104,7 @@ export async function POST(req: Request) {
           customConfig?.maxScore || 10,
           customConfig?.modelTranslation,
           customConfig?.customInstructions,
-          evalModel || 'gemini-4-hydrogen',
+          evalModel || 'gemini-helium',
           apiKeys?.gemini
         );
       } else if (isComposition) {
@@ -117,7 +117,7 @@ export async function POST(req: Request) {
           customConfig?.targetLanguage || 'Français',
           customConfig?.customInstructions,
           customConfig?.criteria,
-          evalModel || 'gemini-4-hydrogen',
+          evalModel || 'gemini-helium',
           apiKeys?.gemini,
           undefined,
           customConfig?.disableStandardGrid
@@ -128,9 +128,9 @@ export async function POST(req: Request) {
           { text: studentText }, 
           language || 'VN', 
           0.3, 
-          evalModel || 'gemini-4-hydrogen', 
+          evalModel || 'gemini-helium', 
           level || 'B2', 
-          'gemini-4-hydrogen', 
+          'gemini-helium', 
           apiKeys?.gemini, 
           undefined, 
           false, 

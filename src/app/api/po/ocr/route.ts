@@ -13,7 +13,7 @@ export async function POST(req: Request) {
       fileUri,
       mimeType,
       level || 'B2',
-      ocrModel || 'gemini-4-hydrogen',
+      ocrModel || 'gemini-transcribe-1',
       apiKeys?.gemini,
       undefined,
       nativeLanguage
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ 
       text: ocrResult.text.trim(), 
-      modelUsed: ocrResult.modelUsed || ocrModel || 'gemini-4-hydrogen', 
+      modelUsed: ocrResult.modelUsed || ocrModel || 'gemini-transcribe-1', 
       fallbackNotice: ocrResult.fallbackNotice 
     });
   } catch (err: any) {

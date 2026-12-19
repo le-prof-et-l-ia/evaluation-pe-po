@@ -382,7 +382,7 @@ export default function Home() {
                   timerInterval = setInterval(() => {
                     const elapsed = Math.floor((Date.now() - startTime) / 1000);
                     if (elapsed >= 75) {
-                      setOcrStatus(`${prefix}Gemini 3.8 dépassé (${elapsed}s). Basculement automatique sur Gemini 3.6 Flash en cours...`);
+                      setOcrStatus(`${prefix}Délai dépassé sur ${getFriendlyModelName(ocrModel)} (${elapsed}s). Basculement automatique sur le modèle de repli en cours...`);
                     } else {
                       setOcrStatus(`${prefix}Reconnaissance vocale IA en cours (${elapsed}s écoulées, audio 15-20 min)...`);
                     }
@@ -1357,7 +1357,7 @@ export default function Home() {
                   timerInterval = setInterval(() => {
                     const elapsed = Math.floor((Date.now() - startTime) / 1000);
                     if (elapsed >= 75) {
-                      setOcrStatusText(`${prefix}Gemini 3.8 dépassé (${elapsed}s). Basculement automatique sur Gemini 3.6 Flash en cours...`);
+                      setOcrStatusText(`${prefix}Délai dépassé sur ${getFriendlyModelName(ocrModel)} (${elapsed}s). Basculement automatique sur le modèle de repli en cours...`);
                     } else {
                       setOcrStatusText(`${prefix}Reconnaissance vocale IA en cours (${elapsed}s écoulées, audio 15-20 min)...`);
                     }
@@ -2827,7 +2827,9 @@ ${transcriptionPart2}
                         </select>
                       </div>
                       <div className="flex items-center gap-1">
-                      <div className="flex-1 grid grid-cols-3 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                      <div className="flex-1 grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+                        <button onClick={() => setOcrModel('gemini-transcribe-1')} className={`col-span-2 py-1.5 rounded-lg text-[10px] font-bold transition-all ${ocrModel === 'gemini-transcribe-1' || ocrModel === 'transcribe' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}>Transcribe 1 (audio)</button>
+                        <button onClick={() => setOcrModel('gemini-helium')} className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${ocrModel === 'gemini-helium' || ocrModel === 'helium' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}>Helium</button>
                         <button onClick={() => setOcrModel('gemini-4-hydrogen')} className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${ocrModel === 'gemini-4-hydrogen' || ocrModel === 'hydrogen' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}>4 Hydrogen</button>
                         <button onClick={() => setOcrModel('gemini-3.8-flash')} className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${ocrModel === 'gemini-3.8-flash' || ocrModel === 'gemini-flash' || ocrModel === 'gemini-3.7-flash' || ocrModel === 'gemini-3.5-flash' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}>3.8 Flash</button>
                         <button onClick={() => setOcrModel('gemini-3.6-flash')} className={`py-1.5 rounded-lg text-[10px] font-bold transition-all ${ocrModel === 'gemini-3.6-flash' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-blue-600'}`}>3.6 Flash</button>
@@ -2854,7 +2856,8 @@ ${transcriptionPart2}
                       <div className="flex-1 space-y-1.5 text-[10px]">
                         <div>
                           <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider px-1 mb-1">Léger (API gratuite)</div>
-                          <div className="grid grid-cols-3 gap-1">
+                          <div className="grid grid-cols-2 gap-1">
+                            <button onClick={() => setEvalModel('gemini-helium')} className={`py-1.5 rounded-lg font-bold transition-all ${evalModel === 'gemini-helium' || evalModel === 'helium' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 hover:text-blue-600 border border-slate-200'}`}>Helium</button>
                             <button onClick={() => setEvalModel('gemini-4-hydrogen')} className={`py-1.5 rounded-lg font-bold transition-all ${evalModel === 'gemini-4-hydrogen' || evalModel === 'hydrogen' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 hover:text-blue-600 border border-slate-200'}`}>4 Hydrogen</button>
                             <button onClick={() => setEvalModel('gemini-3.8-flash')} className={`py-1.5 rounded-lg font-bold transition-all ${evalModel === 'flash' || evalModel === 'gemini-3.8-flash' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 hover:text-blue-600 border border-slate-200'}`}>3.8 Flash</button>
                             <button onClick={() => setEvalModel('gemini-3.6-flash')} className={`py-1.5 rounded-lg font-bold transition-all ${evalModel === 'gemini-3.6-flash' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 hover:text-blue-600 border border-slate-200'}`}>3.6 Flash</button>
@@ -2895,7 +2898,8 @@ ${transcriptionPart2}
                             <div className="space-y-1.5 text-[10px]">
                               <div>
                                 <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider px-1 mb-1">Léger (API gratuite)</div>
-                                <div className="grid grid-cols-3 gap-1">
+                                <div className="grid grid-cols-2 gap-1">
+                                  <button onClick={() => { setSupervisionProvider('gemini'); setSupervisionModel('gemini-helium'); }} className={`py-1 rounded-lg font-bold transition-all ${supervisionProvider === 'gemini' && (supervisionModel === 'gemini-helium' || supervisionModel === 'helium') ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200 hover:text-blue-600'}`}>Helium</button>
                                   <button onClick={() => { setSupervisionProvider('gemini'); setSupervisionModel('gemini-4-hydrogen'); }} className={`py-1 rounded-lg font-bold transition-all ${supervisionProvider === 'gemini' && (supervisionModel === 'gemini-4-hydrogen' || supervisionModel === 'hydrogen') ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200 hover:text-blue-600'}`}>4 Hydrogen</button>
                                   <button onClick={() => { setSupervisionProvider('gemini'); setSupervisionModel('gemini-3.8-flash'); }} className={`py-1 rounded-lg font-bold transition-all ${supervisionProvider === 'gemini' && (supervisionModel === 'flash' || supervisionModel === 'gemini-3.8-flash') ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200 hover:text-blue-600'}`}>3.8 Flash</button>
                                   <button onClick={() => { setSupervisionProvider('gemini'); setSupervisionModel('gemini-3.6-flash'); }} className={`py-1 rounded-lg font-bold transition-all ${supervisionProvider === 'gemini' && supervisionModel === 'gemini-3.6-flash' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200 hover:text-blue-600'}`}>3.6 Flash</button>

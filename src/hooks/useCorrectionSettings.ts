@@ -142,8 +142,8 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
   const nativeLanguageState = useNativeLanguage();
 
   // ── Modèles ───────────────────────────────────────────────────────────────
-  const [evalModel, setEvalModel] = usePersistentRawState<string>("delf_eval_model", "gemini-4-hydrogen");
-  const [ocrModel, setOcrModel] = useState<string>("gemini-4-hydrogen");
+  const [evalModel, setEvalModel] = usePersistentRawState<string>("delf_eval_model", "gemini-helium");
+  const [ocrModel, setOcrModel] = useState<string>(section === "po" ? "gemini-transcribe-1" : "gemini-helium");
 
   // ── Double évaluation ─────────────────────────────────────────────────────
   const [useDoubleEval, setUseDoubleEval] = usePersistentBoolean("delf_use_double_eval", true);
@@ -152,7 +152,7 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
     (raw) => raw === "internal" || raw === "external"
   );
   const [supervisionProvider, setSupervisionProvider] = usePersistentRawState<string>("delf_supervision_provider", "gemini");
-  const [supervisionModel, setSupervisionModel] = usePersistentRawState<string>("delf_supervision_model", "gemini-4-hydrogen");
+  const [supervisionModel, setSupervisionModel] = usePersistentRawState<string>("delf_supervision_model", "gemini-helium");
 
   // ── Clés API ──────────────────────────────────────────────────────────────
   const [apiKeys, setApiKeys] = usePersistentState<ApiKeysConfig>("delf_api_keys", DEFAULT_API_KEYS);
@@ -171,21 +171,32 @@ export function useCorrectionSettings(section: 'pe' | 'po' = 'pe') {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Nettoyage automatique des anciens fournisseurs supprimés (Claude, Mistral, OpenAI, DeepSeek) et migration du défaut vers 4 Hydrogen
+  // Nettoyage automatique des anciens fournisseurs supprimés (Claude, Mistral, OpenAI, DeepSeek) et migration unique du défaut vers Gemini Helium
   useEffect(() => {
     try {
       const allowedProviders = ["gemini"];
       const currentSupProv = localStorage.getItem("delf_supervision_provider");
       const currentSupMod = localStorage.getItem("delf_supervision_model");
+      const currentEval = localStorage.getItem("delf_eval_model");
+      const migratedHelium = localStorage.getItem("delf_default_migrated_helium");
+
       if (currentSupProv && !allowedProviders.includes(currentSupProv)) {
         setSupervisionProvider("gemini");
-        setSupervisionModel("gemini-4-hydrogen");
+        setSupervisionModel("gemini-helium");
       } else if (currentSupMod === "flash") {
-        setSupervisionModel("gemini-4-hydrogen");
+        setSupervisionModel("gemini-helium");
+      } else if (!migratedHelium && (currentSupMod === "gemini-4-hydrogen" || currentSupMod === "hydrogen")) {
+        setSupervisionModel("gemini-helium");
       }
-      const currentEval = localStorage.getItem("delf_eval_model");
+
       if (currentEval === "flash" || (currentEval && (currentEval.startsWith("mistral-") || currentEval.startsWith("claude-") || currentEval.startsWith("gpt-") || currentEval.startsWith("deepseek-")))) {
-        setEvalModel("gemini-4-hydrogen");
+        setEvalModel("gemini-helium");
+      } else if (!migratedHelium && (currentEval === "gemini-4-hydrogen" || currentEval === "hydrogen")) {
+        setEvalModel("gemini-helium");
+      }
+
+      if (!migratedHelium) {
+        localStorage.setItem("delf_default_migrated_helium", "1");
       }
     } catch {
       /* stockage indisponible */
