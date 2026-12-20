@@ -1353,8 +1353,15 @@ CONSIGNE CRITIQUE : Effectue une transcription mot à mot ultra-fidèle.
   ⚠️ ATTENTION - PHONÉTIQUE ET FAUSSES LIAISONS :
   1. Si le candidat prononce mal un mot mais que le sens est évident dans le contexte, transcris le MOT STANDARD CORRECT EN FRANÇAIS.
   2. Si le candidat fait une erreur flagrante de liaison ou de prononciation qui altère le sens ou rend le mot incompréhensible, transcris phonétiquement entre crochets le son exact entendu suivi d'un point d'interrogation (ex: "[z-haricots ?]", "[en-v-avion ?]", "[k-heure ?]").
-  3. Pour les mots tronqués, hésitations ou faux départs, transcris exactement ce qui est prononcé suivi de "..." (ex: "je vou... je voulais dire").
-  4. INTERDICTION D'INVENTER : Ne complète pas les phrases inachevées. Ne supprime pas les répétitions ou les tics de langage ("euh", "enfin", "voilà", "donc").
+  3. Pour les mots tronqués et les faux départs, conserve chaque fragment audible suivi de « ... », sans compléter le mot (exemple : « je vou... je voulais dire »).
+  4. Ne complète pas les phrases inachevées. Conserve les répétitions de syllabes et de mots, les autocorrections et les tics de langage.
+
+- Hésitations vocalisées et pauses (consigne prioritaire)
+  Cette transcription sert à évaluer l’aisance du candidat. Restitue les hésitations même brèves, faibles ou nasalisées, y compris celles qui diffèrent du « euh » français habituel.
+  - Note chaque son d’hésitation à l’endroit où tu l’entends, avec la graphie la plus proche du son (« euh », « heu », « hum », « hmm », « mm », « ah »). Conserve chaque occurrence, même si plusieurs se suivent.
+  - Ne remplace jamais un son audible par de simples points de suspension. Garde à la fois le fragment interrompu et la vocalisation (exemple : « une solu... mm... une solution »).
+  - Insère [pause] pour chaque silence de plus de deux secondes au cours d’une intervention. N’assimile pas un son prolongé à un silence.
+  - Distingue les hésitations des respirations, des soupirs et des bruits de fond. N’invente aucune hésitation ni aucune pause. Les exemples illustrent uniquement la notation.
 
 - QUALITÉ DE L'ENREGISTREMENT ET BRUITS :
   Ignore les bruits de fond, soupirs ou bruits parasites sauf s'ils masquent totalement la voix (dans ce cas, note "[inaudible]").`;
